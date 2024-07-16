@@ -16,23 +16,11 @@
 
 package eu.cloudnetservice.driver.module;
 
-import java.net.URL;
-import lombok.NonNull;
-
 /**
- * Represents an exception thrown when the module configuration of a module cannot be found in the module file.
+ * A manager and loader for modules.
  *
- * @see ModuleConfiguration
  * @since 4.0
  */
-public class ModuleConfigurationNotFoundException extends RuntimeException {
+public interface ModuleManager {
 
-  /**
-   * Creates a new instance of this class.
-   *
-   * @param url the url of the module which didn't contain a module.json file.
-   */
-  public ModuleConfigurationNotFoundException(@NonNull URL url) {
-    super("No module configuration found in " + url.toExternalForm());
-  }
 }
