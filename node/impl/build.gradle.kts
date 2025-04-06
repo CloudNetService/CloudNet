@@ -84,6 +84,7 @@ dependencies {
   implementation(libs.xodus)
   implementation(libs.jansi)
   implementation(libs.caffeine)
+  implementation(libs.semver4j)
   implementation(libs.bundles.jline)
   implementation(libs.bundles.cloud)
   implementation(libs.bundles.unirest)

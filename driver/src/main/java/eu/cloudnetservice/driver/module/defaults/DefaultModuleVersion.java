@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2024 CloudNetService team & contributors
+ * Copyright 2019-2025 CloudNetService team & contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-package eu.cloudnetservice.driver.module.defaults;
+package eu.cloudnetservice.node.impl.module;
 
-import eu.cloudnetservice.driver.module.metadata.ModuleVersion;
+import eu.cloudnetservice.node.module.metadata.ModuleVersion;
 import java.util.Comparator;
 import lombok.NonNull;
 import org.jetbrains.annotations.Nullable;

@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2024 CloudNetService team & contributors
+ * Copyright 2019-2025 CloudNetService team & contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-package eu.cloudnetservice.driver.module.defaults;
+package eu.cloudnetservice.node.impl.module;
 
 import com.google.common.graph.GraphBuilder;
 import com.google.common.graph.Graphs;
 import com.google.common.graph.MutableGraph;
-import eu.cloudnetservice.driver.module.ModuleDependencyTree;
-import eu.cloudnetservice.driver.module.metadata.ModuleMetadata;
+import eu.cloudnetservice.node.module.ModuleDependencyTree;
+import eu.cloudnetservice.node.module.metadata.ModuleMetadata;
 import java.util.List;
 import java.util.Set;
 import lombok.NonNull;
