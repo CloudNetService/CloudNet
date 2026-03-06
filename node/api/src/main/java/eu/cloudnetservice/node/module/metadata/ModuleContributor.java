@@ -16,32 +16,14 @@
 
 package eu.cloudnetservice.node.module.metadata;
 
-import java.util.Map;
-import lombok.NonNull;
-import org.jetbrains.annotations.Unmodifiable;
+import eu.cloudnetservice.driver.base.Named;
+import eu.cloudnetservice.driver.document.property.DocPropertyHolder;
 
 /**
  * Information about someone that contributed to the module.
  *
  * @since 4.0
  */
-public interface ModuleContributor {
+public interface ModuleContributor extends Named, DocPropertyHolder {
 
-  /**
-   * Get the display name of the contributor, can for example be the real name or GitHub username.
-   *
-   * @return the display name of the contributor.
-   */
-  @NonNull
-  String name();
-
-  /**
-   * Get additional information about the contributor, in a key-value form. This could for example contain contact
-   * information per platform or the timezone.
-   *
-   * @return additional information about the contributor.
-   */
-  @NonNull
-  @Unmodifiable
-  Map<String, String> additionalInformation();
 }
