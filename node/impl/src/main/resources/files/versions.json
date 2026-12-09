@@ -1256,6 +1256,10 @@
       ],
       "versions": [
         {
+          "name": "26.4",
+          "url": "https://files.mcjars.app/loohp-limbo/26.4/77/server.jar"
+        },
+        {
           "name": "26.3",
           "url": "https://files.mcjars.app/loohp-limbo/26.3/76/server.jar"
         },
