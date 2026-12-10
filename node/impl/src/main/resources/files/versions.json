@@ -550,6 +550,21 @@
       ],
       "versions": [
         {
+          "name": "26.4",
+          "url": "https://api.purpurmc.org/v2/purpur/26.4/latest/download",
+          "cacheFiles": false,
+          "properties": {
+            "copy": {
+              "cache/.*": "/",
+              "versions/.*": "/",
+              "purpur\\.jar": "paper.jar"
+            },
+            "jvmOptions": [
+              "-Dpaperclip.patchonly=true"
+            ]
+          }
+        },
+        {
           "name": "26.3",
           "url": "https://api.purpurmc.org/v2/purpur/26.3/latest/download",
           "cacheFiles": false,
