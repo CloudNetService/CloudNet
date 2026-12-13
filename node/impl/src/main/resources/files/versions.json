@@ -1235,7 +1235,14 @@
           "cacheFiles": false,
           "properties": {
             "fetchOverPaperApi": true,
-            "versionGroup": "4.3.2-SNAPSHOT"
+            "versionGroup": "4.4.1-SNAPSHOT"
+          }
+        },
+        {
+          "name": "4.4.0",
+          "properties": {
+            "fetchOverPaperApi": true,
+            "versionGroup": "4.4.0"
           }
         },
         {
