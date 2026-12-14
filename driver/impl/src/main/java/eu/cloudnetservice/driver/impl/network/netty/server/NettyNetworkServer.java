@@ -28,16 +28,17 @@ import eu.cloudnetservice.driver.network.NetworkServer;
 import eu.cloudnetservice.driver.network.protocol.Packet;
 import eu.cloudnetservice.driver.network.protocol.PacketListenerRegistry;
 import eu.cloudnetservice.driver.network.ssl.SSLConfiguration;
-import io.netty5.bootstrap.ServerBootstrap;
-import io.netty5.channel.ChannelOption;
-import io.netty5.channel.EventLoopGroup;
-import io.netty5.channel.WriteBufferWaterMark;
-import io.netty5.channel.unix.UnixChannelOption;
-import io.netty5.handler.ssl.ClientAuth;
-import io.netty5.handler.ssl.IdentityCipherSuiteFilter;
-import io.netty5.handler.ssl.SslContext;
-import io.netty5.handler.ssl.SslContextBuilder;
-import io.netty5.util.concurrent.Future;
+import io.netty.bootstrap.ServerBootstrap;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.ChannelOption;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.WriteBufferWaterMark;
+import io.netty.channel.unix.UnixChannelOption;
+import io.netty.handler.ssl.ClientAuth;
+import io.netty.handler.ssl.IdentityCipherSuiteFilter;
+import io.netty.handler.ssl.SslContext;
+import io.netty.handler.ssl.SslContextBuilder;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -68,7 +69,7 @@ public class NettyNetworkServer implements NetworkServer {
   protected final EventLoopGroup workerEventLoopGroup;
 
   protected final Collection<NetworkChannel> channels = ConcurrentHashMap.newKeySet();
-  protected final Map<HostAndPort, Future<Void>> channelFutures = new ConcurrentHashMap<>();
+  protected final Map<HostAndPort, Channel> listenerChannels = new ConcurrentHashMap<>();
 
   protected final PacketListenerRegistry packetRegistry = new DefaultPacketListenerRegistry();
 
@@ -189,7 +190,7 @@ public class NettyNetworkServer implements NetworkServer {
         .option(ChannelOption.TCP_FASTOPEN, 3)
         .option(ChannelOption.SO_REUSEADDR, true)
         .option(UnixChannelOption.SO_REUSEPORT, true)
-        .option(ChannelOption.BUFFER_ALLOCATOR, NettyUtil.selectedBufferAllocator()))
+        .option(ChannelOption.ALLOCATOR, NettyUtil.selectedBufferAllocator()))
       .childHandler(new NettyNetworkServerInitializer(this, hostAndPort)
         .option(ChannelOption.IP_TOS, 0x18)
         .option(ChannelOption.AUTO_READ, true)
@@ -197,13 +198,13 @@ public class NettyNetworkServer implements NetworkServer {
         .option(ChannelOption.SO_REUSEADDR, true)
         .option(ChannelOption.SO_KEEPALIVE, true)
         .option(ChannelOption.WRITE_BUFFER_WATER_MARK, WATER_MARK)
-        .option(ChannelOption.BUFFER_ALLOCATOR, NettyUtil.selectedBufferAllocator()))
+        .option(ChannelOption.ALLOCATOR, NettyUtil.selectedBufferAllocator()))
 
       .bind(hostAndPort.host(), hostAndPort.port())
-      .addListener(future -> {
+      .addListener((ChannelFutureListener) future -> {
         if (future.isSuccess()) {
+          this.listenerChannels.put(hostAndPort, future.channel());
           result.complete(null);
-          this.channelFutures.put(hostAndPort, future.getNow().closeFuture());
         } else {
           result.completeExceptionally(future.cause());
         }
@@ -218,8 +219,8 @@ public class NettyNetworkServer implements NetworkServer {
   @Override
   public void close() {
     this.closeChannels();
-    for (var entry : this.channelFutures.values()) {
-      entry.cancel();
+    for (var entry : this.listenerChannels.values()) {
+      entry.close();
     }
 
     this.packetDispatcher.shutdown();

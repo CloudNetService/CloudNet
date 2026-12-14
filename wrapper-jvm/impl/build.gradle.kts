@@ -25,7 +25,7 @@ plugins {
   alias(libs.plugins.shadow)
 }
 
-val ignoredGroupIds = listOf("com.google.guava", "com.google.code.gson")
+val ignoredGroupIds = listOf("com.google.guava", "com.google.code.gson", "io.netty")
 
 val exportCnlFile = tasks.register<ExportCnlFile>("exportCnlFile") {
   fileName = "wrapper.cnl"
@@ -48,6 +48,10 @@ tasks.shadowJar.configure {
     }
   }
 
+  // Netty infers its JNI library prefix from the package preceding io.netty.
+  relocate("io.netty", "eu.cloudnetservice.relocate.io.netty")
+  rename("libnetty_(.*)", "libeu_cloudnetservice_relocate_netty_$1")
+
   // google lib relocation
   relocate("com.google.gson", "eu.cloudnetservice.relocate.gson")
   relocate("com.google.common", "eu.cloudnetservice.relocate.guava")
@@ -55,7 +59,7 @@ tasks.shadowJar.configure {
   // drop unused classes which are making the jar bigger
   minimize {
     exclude {
-      it.moduleGroup == rootProject.group
+      it.moduleGroup == rootProject.group || it.moduleGroup == "io.netty"
     }
   }
 

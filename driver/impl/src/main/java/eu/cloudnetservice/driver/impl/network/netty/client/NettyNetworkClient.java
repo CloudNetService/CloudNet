@@ -27,13 +27,13 @@ import eu.cloudnetservice.driver.network.NetworkClient;
 import eu.cloudnetservice.driver.network.protocol.Packet;
 import eu.cloudnetservice.driver.network.protocol.PacketListenerRegistry;
 import eu.cloudnetservice.driver.network.ssl.SSLConfiguration;
-import io.netty5.bootstrap.Bootstrap;
-import io.netty5.channel.ChannelOption;
-import io.netty5.channel.EventLoopGroup;
-import io.netty5.channel.WriteBufferWaterMark;
-import io.netty5.handler.ssl.IdentityCipherSuiteFilter;
-import io.netty5.handler.ssl.SslContext;
-import io.netty5.handler.ssl.SslContextBuilder;
+import io.netty.bootstrap.Bootstrap;
+import io.netty.channel.ChannelOption;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.WriteBufferWaterMark;
+import io.netty.handler.ssl.IdentityCipherSuiteFilter;
+import io.netty.handler.ssl.SslContext;
+import io.netty.handler.ssl.SslContextBuilder;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -166,7 +166,7 @@ public class NettyNetworkClient implements NetworkClient {
         .option(ChannelOption.TCP_FASTOPEN_CONNECT, true)
         .option(ChannelOption.WRITE_BUFFER_WATER_MARK, WATER_MARK)
         .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, CONNECTION_TIMEOUT_MILLIS)
-        .option(ChannelOption.BUFFER_ALLOCATOR, NettyUtil.selectedBufferAllocator()))
+        .option(ChannelOption.ALLOCATOR, NettyUtil.selectedBufferAllocator()))
 
       .connect(hostAndPort.host(), hostAndPort.port())
       .addListener(future -> {

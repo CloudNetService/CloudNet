@@ -18,11 +18,10 @@ package eu.cloudnetservice.driver.impl.network.netty.buffer;
 
 import com.google.common.base.Preconditions;
 import dev.derklaro.aerogel.auto.annotation.Provides;
-import eu.cloudnetservice.driver.impl.network.netty.NettyUtil;
 import eu.cloudnetservice.driver.network.buffer.DataBuf;
 import eu.cloudnetservice.driver.network.buffer.DataBufFactory;
 import eu.cloudnetservice.driver.registry.AutoService;
-import io.netty5.buffer.BufferAllocator;
+import io.netty.buffer.Unpooled;
 import jakarta.inject.Singleton;
 import lombok.NonNull;
 
@@ -38,7 +37,6 @@ import lombok.NonNull;
 public class NettyDataBufFactory implements DataBufFactory {
 
   public static final NettyDataBufFactory INSTANCE = new NettyDataBufFactory();
-  protected static final BufferAllocator ALLOCATOR = NettyUtil.selectedBufferAllocator();
 
   /**
    * Creates a new instance of this factory. This method is protected to allow developers to create their own variant of
@@ -61,7 +59,7 @@ public class NettyDataBufFactory implements DataBufFactory {
    */
   @Override
   public @NonNull DataBuf fromBytes(byte[] bytes) {
-    return new NettyImmutableDataBuf(ALLOCATOR.copyOf(bytes));
+    return new NettyImmutableDataBuf(Unpooled.buffer(bytes.length).writeBytes(bytes));
   }
 
   /**
@@ -73,7 +71,7 @@ public class NettyDataBufFactory implements DataBufFactory {
 
     // create a full copy of the buffer
     var buffer = ((NettyImmutableDataBuf) dataBuf).buffer();
-    return new NettyImmutableDataBuf(buffer.copy(0, buffer.readableBytes(), true));
+    return new NettyImmutableDataBuf(buffer.copy(0, buffer.writerIndex()));
   }
 
   /**
@@ -85,7 +83,7 @@ public class NettyDataBufFactory implements DataBufFactory {
 
     // create a full copy of the buffer
     var buffer = ((NettyImmutableDataBuf) dataBuf).buffer();
-    return new NettyMutableDataBuf(buffer.copy(0, buffer.readableBytes()));
+    return new NettyMutableDataBuf(buffer.copy(0, buffer.writerIndex()));
   }
 
   /**
@@ -93,6 +91,7 @@ public class NettyDataBufFactory implements DataBufFactory {
    */
   @Override
   public @NonNull DataBuf.Mutable createWithExpectedSize(int byteSize) {
-    return new NettyMutableDataBuf(ALLOCATOR.allocate(byteSize));
+    // DataBuf permits repeated release calls. A recycled ByteBuf could already belong to another packet.
+    return new NettyMutableDataBuf(Unpooled.buffer(byteSize));
   }
 }

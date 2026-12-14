@@ -20,7 +20,7 @@ import eu.cloudnetservice.driver.impl.network.netty.NettyNetworkChannel;
 import eu.cloudnetservice.driver.impl.network.netty.NettyNetworkHandler;
 import eu.cloudnetservice.driver.network.HostAndPort;
 import eu.cloudnetservice.driver.network.NetworkChannel;
-import io.netty5.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelHandlerContext;
 import java.util.Collection;
 import java.util.concurrent.Executor;
 import lombok.NonNull;

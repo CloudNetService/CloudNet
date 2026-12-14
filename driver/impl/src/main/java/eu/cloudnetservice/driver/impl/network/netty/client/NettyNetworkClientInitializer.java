@@ -22,7 +22,7 @@ import eu.cloudnetservice.driver.impl.network.netty.codec.NettyPacketEncoder;
 import eu.cloudnetservice.driver.impl.network.netty.codec.VarInt32FrameDecoder;
 import eu.cloudnetservice.driver.impl.network.netty.codec.VarInt32FramePrepender;
 import eu.cloudnetservice.driver.network.HostAndPort;
-import io.netty5.channel.Channel;
+import io.netty.channel.Channel;
 import lombok.NonNull;
 
 /**
@@ -57,7 +57,7 @@ public class NettyNetworkClientInitializer extends NettyOptionSettingChannelInit
   protected void doInitChannel(@NonNull Channel channel) {
     if (this.nettyNetworkClient.sslContext != null) {
       channel.pipeline().addLast("ssl-handler", this.nettyNetworkClient.sslContext.newHandler(
-        channel.bufferAllocator(),
+        channel.alloc(),
         this.hostAndPort.host(),
         this.hostAndPort.port()));
     }

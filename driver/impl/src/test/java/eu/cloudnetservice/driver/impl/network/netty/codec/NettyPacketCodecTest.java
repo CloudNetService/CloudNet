@@ -17,65 +17,65 @@
 package eu.cloudnetservice.driver.impl.network.netty.codec;
 
 import eu.cloudnetservice.driver.impl.junit.EnableServicesInject;
-import eu.cloudnetservice.driver.impl.network.netty.NettyUtil;
 import eu.cloudnetservice.driver.network.buffer.DataBuf;
 import eu.cloudnetservice.driver.network.buffer.DataBufFactory;
 import eu.cloudnetservice.driver.network.protocol.BasePacket;
 import eu.cloudnetservice.driver.network.protocol.Packet;
-import io.netty5.buffer.Buffer;
-import io.netty5.channel.Channel;
-import io.netty5.channel.ChannelHandlerContext;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 @EnableServicesInject
 public class NettyPacketCodecTest {
 
   @Test
+  void testEmptyPayloadLifecycle() {
+    var factory = DataBufFactory.defaultFactory();
+    try (var outer = factory.createEmpty().writeDataBuf(factory.createEmpty())) {
+      var empty = outer.readDataBuf();
+      Assertions.assertEquals(0, empty.readableBytes());
+      Assertions.assertEquals(1, empty.acquires());
+      empty.acquire();
+      empty.release();
+      Assertions.assertTrue(empty.accessible());
+      empty.acquire();
+      empty.forceRelease();
+      Assertions.assertFalse(empty.accessible());
+      empty.release();
+      Assertions.assertThrows(IllegalStateException.class, empty::acquire);
+    }
+  }
+
+  @Test
   void testNettyPacketCodec() {
-    // dummy write
     var packetChannel = ThreadLocalRandom.current().nextInt();
     DataBuf dataBuf = DataBufFactory.defaultFactory().createEmpty()
       .writeBoolean(true)
       .writeInt(1234)
       .writeDouble(5D);
 
-    var outCtx = Mockito.mock(ChannelHandlerContext.class);
-    Mockito.when(outCtx.bufferAllocator()).thenReturn(NettyUtil.selectedBufferAllocator());
-    Mockito.when(outCtx.write(Mockito.any(Buffer.class))).then(invocation -> {
-      // called from within the encoder call
-      Buffer buffer = invocation.getArgument(0);
-      Assertions.assertTrue(buffer.readableBytes() > 0);
-
-      // test deserialize
-      var inChannel = Mockito.mock(Channel.class);
-      Mockito.when(inChannel.isActive()).thenReturn(true);
-
-      var inCtx = Mockito.mock(ChannelHandlerContext.class);
-      Mockito.when(inCtx.channel()).thenReturn(inChannel);
-      Mockito.when(inCtx.fireChannelRead(Mockito.any(Packet.class))).then(inv -> {
-        Packet packet = inv.getArgument(0);
-        // validate
+    var channel = new EmbeddedChannel(
+      new VarInt32FrameDecoder(),
+      new NettyPacketDecoder(),
+      VarInt32FramePrepender.INSTANCE,
+      NettyPacketEncoder.INSTANCE);
+    try {
+      Assertions.assertTrue(channel.writeOutbound(new BasePacket(packetChannel, dataBuf)));
+      ByteBuf header = channel.readOutbound();
+      ByteBuf payload = channel.readOutbound();
+      Assertions.assertFalse(channel.writeInbound(header));
+      Assertions.assertTrue(channel.writeInbound(payload));
+      Packet packet = channel.readInbound();
+      try (var content = packet.content()) {
         Assertions.assertEquals(packetChannel, packet.channel());
-        Assertions.assertTrue(packet.content().readBoolean());
-        Assertions.assertEquals(1234, packet.content().readInt());
-        Assertions.assertEquals(5D, packet.content().readDouble());
-
-        // whatever
-        return null;
-      });
-
-      // decode the packet again
-      var decoder = new NettyPacketDecoder();
-      decoder.decode(inCtx, buffer);
-
-      // whatever
-      return null;
-    });
-
-    // encode the packet
-    NettyPacketEncoder.INSTANCE.write(outCtx, new BasePacket(packetChannel, dataBuf));
+        Assertions.assertTrue(content.readBoolean());
+        Assertions.assertEquals(1234, content.readInt());
+        Assertions.assertEquals(5D, content.readDouble());
+      }
+    } finally {
+      channel.finishAndReleaseAll();
+    }
   }
 }

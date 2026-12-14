@@ -20,8 +20,7 @@ import com.google.common.base.Preconditions;
 import eu.cloudnetservice.driver.impl.network.netty.NettyUtil;
 import eu.cloudnetservice.driver.impl.network.object.DefaultObjectMapper;
 import eu.cloudnetservice.driver.network.buffer.DataBuf;
-import io.netty5.buffer.Buffer;
-import io.netty5.buffer.BufferComponent;
+import io.netty.buffer.ByteBuf;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -43,8 +42,8 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    * @throws NullPointerException     if the given buffer is null.
    * @throws IllegalArgumentException if the given buffer is read-only.
    */
-  public NettyMutableDataBuf(@NonNull Buffer buffer) {
-    Preconditions.checkArgument(!buffer.readOnly(), "buffer must not be read-only");
+  public NettyMutableDataBuf(@NonNull ByteBuf buffer) {
+    Preconditions.checkArgument(!buffer.isReadOnly(), "buffer must not be read-only");
     super(buffer);
   }
 
@@ -219,7 +218,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public int writerOffset() {
-    return this.buffer.writerOffset();
+    return this.buffer.writerIndex();
   }
 
   /**
@@ -227,7 +226,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf writerOffset(int offset) {
-    this.buffer.writerOffset(offset);
+    this.buffer.writerIndex(offset);
     return this;
   }
 
@@ -236,7 +235,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf advanceWriterOffset(int delta) {
-    this.buffer.skipWritableBytes(delta);
+    this.buffer.writerIndex(this.buffer.writerIndex() + delta);
     return this;
   }
 
@@ -245,8 +244,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull ByteBuffer writeableNioBuffer() {
-    var bufferAsBufferComponent = (BufferComponent) this.buffer;
-    return bufferAsBufferComponent.writableBuffer();
+    return this.buffer.nioBuffer(0, this.buffer.capacity()).position(this.buffer.writerIndex());
   }
 
   /**

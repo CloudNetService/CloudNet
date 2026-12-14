@@ -17,9 +17,10 @@
 package eu.cloudnetservice.driver.impl.network.netty.codec;
 
 import eu.cloudnetservice.driver.impl.network.netty.NettyUtil;
-import io.netty5.buffer.Buffer;
-import io.netty5.channel.ChannelHandlerContext;
-import io.netty5.handler.codec.ByteToMessageDecoder;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.handler.codec.ByteToMessageDecoder;
+import java.util.List;
 import lombok.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,17 +33,17 @@ public final class VarInt32FrameDecoder extends ByteToMessageDecoder {
    * {@inheritDoc}
    */
   @Override
-  protected void decode(@NonNull ChannelHandlerContext ctx, @NonNull Buffer in) {
+  protected void decode(@NonNull ChannelHandlerContext ctx, @NonNull ByteBuf in, @NonNull List<Object> out) {
     // ensure that the channel we're reading from is still open
     if (!ctx.channel().isActive()) {
       return;
     }
 
     // try to read the full message length from the buffer, continue cumulation if we've read nothing
-    var initialReaderOffset = in.readerOffset();
+    var initialReaderOffset = in.readerIndex();
     var packetLength = NettyUtil.readVarIntOrNull(in);
-    if (packetLength == null || initialReaderOffset == in.readerOffset()) {
-      in.readerOffset(initialReaderOffset);
+    if (packetLength == null || initialReaderOffset == in.readerIndex()) {
+      in.readerIndex(initialReaderOffset);
       return;
     }
 
@@ -58,11 +59,9 @@ public final class VarInt32FrameDecoder extends ByteToMessageDecoder {
 
     // check if we've cumulated the entire packet length already
     if (in.readableBytes() >= packetLength) {
-      var packetBuffer = in.copy(in.readerOffset(), packetLength);
-      in.skipReadableBytes(packetLength);
-      ctx.fireChannelRead(packetBuffer);
+      out.add(in.readRetainedSlice(packetLength));
     } else {
-      in.readerOffset(initialReaderOffset);
+      in.readerIndex(initialReaderOffset);
     }
   }
 }

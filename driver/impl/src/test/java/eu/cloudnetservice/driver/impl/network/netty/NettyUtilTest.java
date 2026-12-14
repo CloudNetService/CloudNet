@@ -17,11 +17,9 @@
 package eu.cloudnetservice.driver.impl.network.netty;
 
 import eu.cloudnetservice.driver.DriverEnvironment;
-import eu.cloudnetservice.driver.impl.network.netty.memory.MemorySegmentMemoryManager;
-import io.netty5.buffer.MemoryManager;
-import io.netty5.channel.MultithreadEventLoopGroup;
-import io.netty5.handler.ssl.OpenSsl;
-import io.netty5.handler.ssl.SslProvider;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.handler.ssl.OpenSsl;
+import io.netty.handler.ssl.SslProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +28,7 @@ public class NettyUtilTest {
   @Test
   void testBossEventLoopGroupCreation() {
     var bossEventLoopGroup = NettyUtil.createBossEventLoopGroup();
-    var threadedGroup = Assertions.assertInstanceOf(MultithreadEventLoopGroup.class, bossEventLoopGroup);
+    var threadedGroup = Assertions.assertInstanceOf(MultiThreadIoEventLoopGroup.class, bossEventLoopGroup);
     Assertions.assertEquals(1, threadedGroup.executorCount());
   }
 
@@ -39,14 +37,14 @@ public class NettyUtilTest {
     {
       // test node event loop group
       var workerEventLoopGroup = NettyUtil.createWorkerEventLoopGroup(DriverEnvironment.NODE);
-      var threadedGroup = Assertions.assertInstanceOf(MultithreadEventLoopGroup.class, workerEventLoopGroup);
+      var threadedGroup = Assertions.assertInstanceOf(MultiThreadIoEventLoopGroup.class, workerEventLoopGroup);
       Assertions.assertEquals(6, threadedGroup.executorCount());
     }
 
     {
       // test wrapper event loop group
       var workerEventLoopGroup = NettyUtil.createWorkerEventLoopGroup(DriverEnvironment.WRAPPER);
-      var threadedGroup = Assertions.assertInstanceOf(MultithreadEventLoopGroup.class, workerEventLoopGroup);
+      var threadedGroup = Assertions.assertInstanceOf(MultiThreadIoEventLoopGroup.class, workerEventLoopGroup);
       Assertions.assertEquals(2, threadedGroup.executorCount());
     }
   }
@@ -62,13 +60,6 @@ public class NettyUtilTest {
   }
 
   @Test
-  void testMemoryManagerSelection() {
-    var _ = NettyUtil.selectedBufferAllocator(); // call to ensure memory manager init
-    var selectedMemoryManager = MemoryManager.instance();
-    Assertions.assertInstanceOf(MemorySegmentMemoryManager.class, selectedMemoryManager);
-  }
-
-  @Test
   void testVarIntBytes() {
     Assertions.assertEquals(1, NettyUtil.varIntBytes(0));
     Assertions.assertEquals(1, NettyUtil.varIntBytes(1));
@@ -79,16 +70,19 @@ public class NettyUtilTest {
 
   @Test
   void testVarIntBytesAndCodec() {
-    try (var buffer = NettyUtil.selectedBufferAllocator().allocate(5)) {
-      for (var num = Integer.MIN_VALUE; num < Integer.MAX_VALUE; num += Byte.MAX_VALUE) {
+    var buffer = NettyUtil.selectedBufferAllocator().buffer(5);
+    try {
+      for (long value = Integer.MIN_VALUE; value <= Integer.MAX_VALUE; value += Byte.MAX_VALUE) {
+        var num = (int) value;
         // write var int, validate written bytes were as expected, read var int
         NettyUtil.writeVarInt(buffer, num);
-        Assertions.assertEquals(buffer.writerOffset(), NettyUtil.varIntBytes(num));
+        Assertions.assertEquals(buffer.writerIndex(), NettyUtil.varIntBytes(num));
         Assertions.assertEquals(num, NettyUtil.readVarInt(buffer));
 
-        // reset the buffer indexes and fill the buffer with 0 for the next run
-        buffer.resetOffsets().fill((byte) 0);
+        buffer.clear();
       }
+    } finally {
+      buffer.release();
     }
   }
 }

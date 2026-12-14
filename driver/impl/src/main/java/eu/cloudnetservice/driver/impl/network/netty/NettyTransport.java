@@ -17,24 +17,27 @@
 package eu.cloudnetservice.driver.impl.network.netty;
 
 import eu.cloudnetservice.utils.base.LazyConstantSupplier;
-import io.netty5.channel.Channel;
-import io.netty5.channel.ChannelFactory;
-import io.netty5.channel.EventLoopGroup;
-import io.netty5.channel.IoHandlerFactory;
-import io.netty5.channel.MultithreadEventLoopGroup;
-import io.netty5.channel.ServerChannel;
-import io.netty5.channel.ServerChannelFactory;
-import io.netty5.channel.epoll.Epoll;
-import io.netty5.channel.epoll.EpollIoHandler;
-import io.netty5.channel.epoll.EpollServerSocketChannel;
-import io.netty5.channel.epoll.EpollSocketChannel;
-import io.netty5.channel.kqueue.KQueue;
-import io.netty5.channel.kqueue.KQueueIoHandler;
-import io.netty5.channel.kqueue.KQueueServerSocketChannel;
-import io.netty5.channel.kqueue.KQueueSocketChannel;
-import io.netty5.channel.nio.NioIoHandler;
-import io.netty5.channel.socket.nio.NioServerSocketChannel;
-import io.netty5.channel.socket.nio.NioSocketChannel;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFactory;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.IoHandlerFactory;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.ServerChannel;
+import io.netty.channel.epoll.Epoll;
+import io.netty.channel.epoll.EpollIoHandler;
+import io.netty.channel.epoll.EpollServerSocketChannel;
+import io.netty.channel.epoll.EpollSocketChannel;
+import io.netty.channel.kqueue.KQueue;
+import io.netty.channel.kqueue.KQueueIoHandler;
+import io.netty.channel.kqueue.KQueueServerSocketChannel;
+import io.netty.channel.kqueue.KQueueSocketChannel;
+import io.netty.channel.nio.NioIoHandler;
+import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.channel.socket.nio.NioSocketChannel;
+import io.netty.channel.uring.IoUring;
+import io.netty.channel.uring.IoUringIoHandler;
+import io.netty.channel.uring.IoUringServerSocketChannel;
+import io.netty.channel.uring.IoUringSocketChannel;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.Supplier;
 import lombok.NonNull;
@@ -47,6 +50,14 @@ import org.jetbrains.annotations.Nullable;
  */
 public enum NettyTransport {
 
+  IO_URING(
+    "io_uring",
+    IoUring.isAvailable(),
+    true,
+    IoUringIoHandler::newFactory,
+    IoUringSocketChannel::new,
+    IoUringServerSocketChannel::new
+  ),
   EPOLL(
     "epoll",
     Epoll.isAvailable(),
@@ -77,7 +88,7 @@ public enum NettyTransport {
   private final boolean nativeTransport;
   private final Supplier<IoHandlerFactory> ioHandlerFactory;
   private final ChannelFactory<? extends Channel> clientChannelFactory;
-  private final ServerChannelFactory<? extends ServerChannel> serverChannelFactory;
+  private final ChannelFactory<? extends ServerChannel> serverChannelFactory;
 
   /**
    * Constructs a new netty transport instance.
@@ -96,7 +107,7 @@ public enum NettyTransport {
     boolean nativeTransport,
     @NonNull Supplier<IoHandlerFactory> ioHandlerFactory,
     @NonNull ChannelFactory<? extends Channel> clientChannelFactory,
-    @NonNull ServerChannelFactory<? extends ServerChannel> serverChannelFactory
+    @NonNull ChannelFactory<? extends ServerChannel> serverChannelFactory
   ) {
     this.name = name;
     this.available = available;
@@ -139,7 +150,7 @@ public enum NettyTransport {
    * @throws IllegalArgumentException if the given number of threads is negative.
    */
   public @NonNull EventLoopGroup createEventLoopGroup(int threads, @Nullable ThreadFactory threadFactory) {
-    return new MultithreadEventLoopGroup(threads, threadFactory, this.ioHandlerFactory.get());
+    return new MultiThreadIoEventLoopGroup(threads, threadFactory, this.ioHandlerFactory.get());
   }
 
   /**
@@ -174,7 +185,7 @@ public enum NettyTransport {
    *
    * @return the factory for server channels of this transport.
    */
-  public @NonNull ServerChannelFactory<? extends ServerChannel> serverChannelFactory() {
+  public @NonNull ChannelFactory<? extends ServerChannel> serverChannelFactory() {
     return this.serverChannelFactory;
   }
 }

@@ -53,7 +53,7 @@ dockerJava = "3.7.1"
 nightConfig = "3.9.0"
 annotations = "26.1.0"
 influxClient = "7.5.0"
-netty = "2025.11.08-3a259e91"
+netty = "4.2.22.Final"
 
 # logging
 slf4j = "2.0.20"
@@ -134,9 +134,10 @@ dockerJavaApi = { group = "com.github.docker-java", name = "docker-java-core", v
 dockerJavaHttpclient5 = { group = "com.github.docker-java", name = "docker-java-transport-httpclient5", version.ref = "dockerJava" }
 
 # netty
-nettyHandler = { group = "io.netty", name = "netty5-handler", version.ref = "netty" }
-nettyNativeEpoll = { group = "io.netty", name = "netty5-transport-native-epoll", version.ref = "netty" }
-nettyNativeKqueue = { group = "io.netty", name = "netty5-transport-native-kqueue", version.ref = "netty" }
+nettyHandler = { group = "io.netty", name = "netty-handler", version.ref = "netty" }
+nettyNativeEpoll = { group = "io.netty", name = "netty-transport-native-epoll", version.ref = "netty" }
+nettyNativeIoUring = { group = "io.netty", name = "netty-transport-native-io_uring", version.ref = "netty" }
+nettyNativeKqueue = { group = "io.netty", name = "netty-transport-native-kqueue", version.ref = "netty" }
 
 # logging
 slf4jApi = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }

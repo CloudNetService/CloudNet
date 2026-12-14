@@ -36,7 +36,8 @@ import org.jetbrains.annotations.ApiStatus;
 public final class OldEpollDisableTransformer implements ClassTransformer {
 
   private static final String MN_OLD_EPOLL_CREATE = "epollCreate";
-  private static final String CNI_EPOLL = "io/netty/channel/epoll/Epoll";
+  // Build this name at runtime so Shadow preserves the server's Netty namespace.
+  private static final String CNI_EPOLL = String.join("/", "io", "netty", "channel", "epoll", "Epoll");
   private static final String FN_UNAVAILABILITY_CAUSE = "UNAVAILABILITY_CAUSE";
   private static final ClassDesc CD_EPOLL = ClassDesc.ofInternalName(CNI_EPOLL);
   private static final ClassDesc CD_UNSUPPORTED_OP_EX = ClassDesc.of(UnsupportedOperationException.class.getName());

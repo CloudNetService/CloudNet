@@ -31,9 +31,12 @@ dependencies {
   implementation(libs.bundles.unirest)
 
   implementation(libs.bundles.netty)
-  implementation(libs.nettyNativeKqueue)
   implementation(variantOf(libs.nettyNativeEpoll) { classifier("linux-x86_64") })
   implementation(variantOf(libs.nettyNativeEpoll) { classifier("linux-aarch_64") })
+  implementation(variantOf(libs.nettyNativeIoUring) { classifier("linux-x86_64") })
+  implementation(variantOf(libs.nettyNativeIoUring) { classifier("linux-aarch_64") })
+  implementation(variantOf(libs.nettyNativeKqueue) { classifier("osx-x86_64") })
+  implementation(variantOf(libs.nettyNativeKqueue) { classifier("osx-aarch_64") })
 
   annotationProcessor(libs.aerogelAuto)
   annotationProcessor(projects.driver.driverAp)

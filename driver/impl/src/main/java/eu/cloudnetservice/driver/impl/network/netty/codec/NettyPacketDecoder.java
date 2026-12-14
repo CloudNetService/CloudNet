@@ -20,9 +20,10 @@ import eu.cloudnetservice.driver.impl.network.NetworkConstants;
 import eu.cloudnetservice.driver.impl.network.netty.NettyUtil;
 import eu.cloudnetservice.driver.impl.network.netty.buffer.NettyImmutableDataBuf;
 import eu.cloudnetservice.driver.network.protocol.BasePacket;
-import io.netty5.buffer.Buffer;
-import io.netty5.channel.ChannelHandlerContext;
-import io.netty5.handler.codec.ByteToMessageDecoder;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.handler.codec.ByteToMessageDecoder;
+import java.util.List;
 import java.util.UUID;
 import lombok.NonNull;
 import org.slf4j.Logger;
@@ -50,7 +51,7 @@ public final class NettyPacketDecoder extends ByteToMessageDecoder {
    * {@inheritDoc}
    */
   @Override
-  protected void decode(@NonNull ChannelHandlerContext ctx, @NonNull Buffer in) {
+  protected void decode(@NonNull ChannelHandlerContext ctx, @NonNull ByteBuf in, @NonNull List<Object> out) {
     try {
       // packet must be prefixed with our magic header to distinguish it from other, similar
       // protocols (e.g., the minecraft protocol uses the same framing as we do)
@@ -70,16 +71,14 @@ public final class NettyPacketDecoder extends ByteToMessageDecoder {
 
       // extract the body
       var bodyLength = NettyUtil.readVarInt(in);
-      var bodyBuffer = in.copy(in.readerOffset(), bodyLength);
-      var body = new NettyImmutableDataBuf(bodyBuffer);
-      in.skipReadableBytes(bodyLength);
+      var body = NettyImmutableDataBuf.readFrom(in, bodyLength);
 
       // construct the packet
       var packet = new BasePacket(channel, prioritized, body);
       packet.uniqueId(queryUniqueId);
-      bodyBuffer.touch(packet.toString()); // hint to the constructed packet for leak debugging
+      body.buffer().touch(packet.toString()); // hint to the constructed packet for leak debugging
 
-      ctx.fireChannelRead(packet);
+      out.add(packet);
     } catch (Exception exception) {
       LOGGER.error("Exception decoding packet from {}", ctx.channel().localAddress(), exception);
     } finally {
@@ -88,7 +87,7 @@ public final class NettyPacketDecoder extends ByteToMessageDecoder {
       // a decoding failure as not everything was read in that case)
       var remainingReadableBytes = in.readableBytes();
       if (remainingReadableBytes > 0) {
-        in.skipReadableBytes(remainingReadableBytes);
+        in.skipBytes(remainingReadableBytes);
       }
     }
   }

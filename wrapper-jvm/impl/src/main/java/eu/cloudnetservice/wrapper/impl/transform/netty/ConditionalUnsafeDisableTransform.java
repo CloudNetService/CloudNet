@@ -37,7 +37,8 @@ import org.jetbrains.annotations.Nullable;
 @ApiStatus.Internal
 public final class ConditionalUnsafeDisableTransform implements ClassTransformer {
 
-  private static final String SYS_PROP_NO_UNSAFE = "io.netty.noUnsafe";
+  // Build this key at runtime so Shadow preserves the server's Netty namespace.
+  private static final String SYS_PROP_NO_UNSAFE = String.join(".", "io", "netty", "noUnsafe");
   private static final String CN_PLATFORM_DEPENDENT0 = "PlatformDependent0";
   private static final String CN_CLEANER_LINKER_JAVA24 = "CleanerJava24Linker";
 

@@ -19,21 +19,19 @@ package eu.cloudnetservice.driver.impl.network.netty;
 import eu.cloudnetservice.driver.DriverEnvironment;
 import eu.cloudnetservice.driver.impl.network.scheduler.NetworkTaskScheduler;
 import eu.cloudnetservice.driver.impl.network.scheduler.ScalingNetworkTaskScheduler;
-import io.netty5.buffer.Buffer;
-import io.netty5.buffer.BufferAllocator;
-import io.netty5.buffer.BufferUtil;
-import io.netty5.buffer.DefaultBufferAllocators;
-import io.netty5.channel.Channel;
-import io.netty5.channel.ChannelFactory;
-import io.netty5.channel.EventLoopGroup;
-import io.netty5.channel.MultithreadEventLoopGroup;
-import io.netty5.channel.ServerChannel;
-import io.netty5.channel.ServerChannelFactory;
-import io.netty5.handler.codec.DecoderException;
-import io.netty5.handler.ssl.OpenSsl;
-import io.netty5.handler.ssl.SslProvider;
-import io.netty5.util.ResourceLeakDetector;
-import io.netty5.util.concurrent.DefaultThreadFactory;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufAllocator;
+import io.netty.buffer.ByteBufUtil;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFactory;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.ServerChannel;
+import io.netty.handler.codec.DecoderException;
+import io.netty.handler.ssl.OpenSsl;
+import io.netty.handler.ssl.SslProvider;
+import io.netty.util.ResourceLeakDetector;
+import io.netty.util.concurrent.DefaultThreadFactory;
 import java.util.concurrent.ThreadFactory;
 import lombok.NonNull;
 import org.jetbrains.annotations.Nullable;
@@ -50,10 +48,7 @@ public final class NettyUtil {
 
   private static final SslProvider SELECTED_SSL_PROVIDER;
   private static final NettyTransport SELECTED_NETTY_TRANSPORT;
-  private static final BufferAllocator SELECTED_BUFFER_ALLOCATOR;
-
-  // system property name is defined in io.netty5.buffer.internal.MemoryManagerOverride
-  private static final String NETTY_MEMORY_MANAGER_SYS_PROP_NAME = "io.netty5.buffer.MemoryManager";
+  private static final ByteBufAllocator SELECTED_BUFFER_ALLOCATOR;
 
   static {
     // check if resource leak detection should be enabled for debugging purposes
@@ -62,12 +57,8 @@ public final class NettyUtil {
     var leakDetectionEnabledValue = System.getProperty("cloudnet.net.leak-detection-enabled");
     if ("true".equals(leakDetectionEnabledValue) || (devMode && leakDetectionEnabledValue == null)) {
       ResourceLeakDetector.setLevel(ResourceLeakDetector.Level.PARANOID);
-      System.setProperty("io.netty5.buffer.leakDetectionEnabled", "true");
-      System.setProperty("io.netty5.buffer.lifecycleTracingEnabled", "true");
     } else {
       ResourceLeakDetector.setLevel(ResourceLeakDetector.Level.DISABLED);
-      System.setProperty("io.netty5.buffer.leakDetectionEnabled", "false");
-      System.setProperty("io.netty5.buffer.lifecycleTracingEnabled", "false");
     }
 
     // select the ssl provider to use for netty. this uses the jdk provider in case it was explicitly selected
@@ -79,13 +70,7 @@ public final class NettyUtil {
       SELECTED_SSL_PROVIDER = SslProvider.OPENSSL;
     }
 
-    // select buffer allocator to use. default to memory-segment-based buffer
-    // allocation, unless the user explicitly configures a different implementation.
-    var configuredMemoryManager = System.getProperty(NETTY_MEMORY_MANAGER_SYS_PROP_NAME);
-    if (configuredMemoryManager == null || configuredMemoryManager.isBlank()) {
-      System.setProperty(NETTY_MEMORY_MANAGER_SYS_PROP_NAME, "CloudNet_MemorySegment");
-    }
-    SELECTED_BUFFER_ALLOCATOR = DefaultBufferAllocators.offHeapAllocator();
+    SELECTED_BUFFER_ALLOCATOR = ByteBufAllocator.DEFAULT;
 
     // select the transport type to use for netty
     var disableNativeTransport = Boolean.getBoolean("cloudnet.net.no-native");
@@ -177,7 +162,7 @@ public final class NettyUtil {
    *
    * @return the channel factory for server channels of the selected netty transport.
    */
-  public static @NonNull ServerChannelFactory<? extends ServerChannel> serverChannelFactory() {
+  public static @NonNull ChannelFactory<? extends ServerChannel> serverChannelFactory() {
     return SELECTED_NETTY_TRANSPORT.serverChannelFactory();
   }
 
@@ -189,7 +174,7 @@ public final class NettyUtil {
    * @return the buffer used to call the method, for chaining.
    * @throws NullPointerException if the given byte buf is null.
    */
-  public static @NonNull Buffer writeVarInt(@NonNull Buffer buffer, int value) {
+  public static @NonNull ByteBuf writeVarInt(@NonNull ByteBuf buffer, int value) {
     while (true) {
       if ((value & ~0x7F) == 0) {
         buffer.writeByte((byte) value);
@@ -209,14 +194,14 @@ public final class NettyUtil {
    * @throws DecoderException     if the buf current position has no var int.
    * @throws NullPointerException if the given buffer to read from is null.
    */
-  public static int readVarInt(@NonNull Buffer buffer) {
+  public static int readVarInt(@NonNull ByteBuf buffer) {
     var varInt = readVarIntOrNull(buffer);
     if (varInt == null) {
       // unable to decode a var int at the current position
-      var bufferDump = BufferUtil.hexDump(buffer, 0, buffer.readableBytes());
+      var bufferDump = ByteBufUtil.hexDump(buffer, 0, buffer.readableBytes());
       throw new DecoderException(String.format(
         "Unable to decode VarInt at current buffer position (%d): %s",
-        buffer.readerOffset(),
+        buffer.readerIndex(),
         bufferDump));
     }
 
@@ -230,7 +215,7 @@ public final class NettyUtil {
    * @return the var int read from the buffer, or null if no var int is at the given position.
    * @throws NullPointerException if the given buffer to read from is null.
    */
-  public static @Nullable Integer readVarIntOrNull(@NonNull Buffer buffer) {
+  public static @Nullable Integer readVarIntOrNull(@NonNull ByteBuf buffer) {
     var i = 0;
     var maxRead = Math.min(5, buffer.readableBytes());
     for (var j = 0; j < maxRead; j++) {
@@ -286,7 +271,7 @@ public final class NettyUtil {
    *
    * @return the selected allocator for buffers that should be used for all buffer allocations.
    */
-  public static @NonNull BufferAllocator selectedBufferAllocator() {
+  public static @NonNull ByteBufAllocator selectedBufferAllocator() {
     return SELECTED_BUFFER_ALLOCATOR;
   }
 
@@ -296,7 +281,7 @@ public final class NettyUtil {
    * @return the newly constructed thread factory for event loops.
    */
   private static @NonNull ThreadFactory createEventLoopThreadFactory() {
-    // same as MultithreadEventLoopGroup.newDefaultThreadFactory() but with daemon threads enabled
-    return new DefaultThreadFactory(MultithreadEventLoopGroup.class, true, Thread.MAX_PRIORITY);
+    // same as MultiThreadIoEventLoopGroup.newDefaultThreadFactory() but with daemon threads enabled
+    return new DefaultThreadFactory(MultiThreadIoEventLoopGroup.class, true, Thread.MAX_PRIORITY);
   }
 }

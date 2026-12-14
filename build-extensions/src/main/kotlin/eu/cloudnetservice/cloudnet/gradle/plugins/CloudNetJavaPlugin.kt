@@ -93,7 +93,6 @@ private val cloudNetJvmArgs = arrayOf(
   "-XX:+EnableDynamicAgentLoading",
   "--enable-native-access=ALL-UNNAMED",
   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
-  "-Dio.netty5.noUnsafe=true",
 )
 
 private fun Project.addDefaultRepositories() {

@@ -20,9 +20,9 @@ import eu.cloudnetservice.driver.impl.network.NetworkConstants;
 import eu.cloudnetservice.driver.impl.network.netty.NettyUtil;
 import eu.cloudnetservice.driver.impl.network.netty.buffer.NettyImmutableDataBuf;
 import eu.cloudnetservice.driver.network.protocol.Packet;
-import io.netty5.buffer.Buffer;
-import io.netty5.channel.ChannelHandlerContext;
-import io.netty5.handler.codec.MessageToByteEncoder;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.handler.codec.MessageToByteEncoder;
 import lombok.NonNull;
 
 /**
@@ -45,7 +45,7 @@ public final class NettyPacketEncoder extends MessageToByteEncoder<Packet> {
    * {@inheritDoc}
    */
   @Override
-  protected Buffer allocateBuffer(@NonNull ChannelHandlerContext ctx, @NonNull Packet msg) {
+  protected ByteBuf allocateBuffer(@NonNull ChannelHandlerContext ctx, @NonNull Packet msg, boolean preferDirect) {
     var bufferLength = 3 // medium for the magic packet header
       + Byte.BYTES // prioritized
       + Byte.BYTES // has query id
@@ -56,14 +56,14 @@ public final class NettyPacketEncoder extends MessageToByteEncoder<Packet> {
       bufferLength += Long.BYTES * 2; // packet unique id consists of 2 longs
     }
 
-    return ctx.bufferAllocator().allocate(bufferLength);
+    return ctx.alloc().buffer(bufferLength);
   }
 
   /**
    * {@inheritDoc}
    */
   @Override
-  protected void encode(@NonNull ChannelHandlerContext ctx, @NonNull Packet msg, @NonNull Buffer out) {
+  protected void encode(@NonNull ChannelHandlerContext ctx, @NonNull Packet msg, @NonNull ByteBuf out) {
     try (var messageContent = msg.content()) {
       out.writeMedium(NetworkConstants.MAGIC_PACKET_HEADER);
 
@@ -82,8 +82,7 @@ public final class NettyPacketEncoder extends MessageToByteEncoder<Packet> {
       var content = ((NettyImmutableDataBuf) messageContent).buffer();
       var length = content.readableBytes();
       NettyUtil.writeVarInt(out, length);
-      content.copyInto(content.readerOffset(), out, out.writerOffset(), length);
-      out.skipWritableBytes(length);
+      out.writeBytes(content, content.readerIndex(), length);
     }
   }
 

@@ -22,9 +22,7 @@ import eu.cloudnetservice.driver.network.NetworkChannel;
 import eu.cloudnetservice.driver.network.NetworkChannelHandler;
 import eu.cloudnetservice.driver.network.protocol.Packet;
 import eu.cloudnetservice.driver.network.protocol.PacketListenerRegistry;
-import io.netty5.channel.Channel;
-import io.netty5.util.concurrent.Promise;
-import io.netty5.util.concurrent.PromiseCombiner;
+import io.netty.channel.Channel;
 import lombok.NonNull;
 
 /**
@@ -65,23 +63,10 @@ public final class NettyNetworkChannel extends DefaultNetworkChannel implements 
    */
   @Override
   public void sendPacket(@NonNull Packet... packets) {
-    var executor = this.channel.executor();
-    if (executor.inEventLoop()) {
-      // on event loop, start all write operations
-      var combiner = new PromiseCombiner(executor);
-      for (var packet : packets) {
-        var writeFuture = this.channel.write(packet);
-        combiner.add(writeFuture);
-      }
-
-      // wait for all write operations to complete and flush the content afterwards
-      Promise<Void> promise = this.channel.newPromise();
-      combiner.finish(promise);
-      promise.asFuture().addListener(_ -> this.channel.flush());
-    } else {
-      // this has to be called from event loop as promise combiner is not thread safe
-      executor.execute(() -> this.sendPacket(packets));
+    for (var packet : packets) {
+      this.channel.write(packet);
     }
+    this.channel.flush();
   }
 
   /**
@@ -98,11 +83,11 @@ public final class NettyNetworkChannel extends DefaultNetworkChannel implements 
   @Override
   public void sendPacketSync(@NonNull Packet packet) {
     var future = this.channel.writeAndFlush(packet);
-    if (!future.executor().inEventLoop()) {
+    if (!this.channel.eventLoop().inEventLoop()) {
       // only await the future if we're not currently in the event loop
       // as this would deadlock the write operations triggered previously
       try {
-        future.asStage().await();
+        future.await();
       } catch (InterruptedException _) {
         Thread.currentThread().interrupt(); // reset interrupted state
       }

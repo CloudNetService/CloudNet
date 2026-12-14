@@ -18,8 +18,8 @@ package eu.cloudnetservice.driver.impl.network.netty;
 
 import eu.cloudnetservice.driver.network.NetworkChannel;
 import eu.cloudnetservice.driver.network.protocol.BasePacket;
-import io.netty5.channel.ChannelHandlerContext;
-import io.netty5.channel.SimpleChannelInboundHandler;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.SimpleChannelInboundHandler;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.concurrent.Executor;
@@ -51,7 +51,7 @@ public abstract class NettyNetworkHandler extends SimpleChannelInboundHandler<Ba
    * {@inheritDoc}
    */
   @Override
-  public void channelExceptionCaught(@NonNull ChannelHandlerContext ctx, @NonNull Throwable cause) {
+  public void exceptionCaught(@NonNull ChannelHandlerContext ctx, @NonNull Throwable cause) {
     if (!(cause instanceof IOException)) {
       LOGGER.error("Exception in network handler", cause);
     }
@@ -69,7 +69,7 @@ public abstract class NettyNetworkHandler extends SimpleChannelInboundHandler<Ba
    * {@inheritDoc}
    */
   @Override
-  protected void messageReceived(@NonNull ChannelHandlerContext ctx, @NonNull BasePacket msg) {
+  protected void channelRead0(@NonNull ChannelHandlerContext ctx, @NonNull BasePacket msg) {
     // post directly if the packet has a high priority
     if (msg.prioritized()) {
       this.handlePacket(msg);

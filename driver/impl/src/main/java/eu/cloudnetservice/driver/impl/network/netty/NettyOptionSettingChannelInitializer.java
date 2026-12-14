@@ -16,9 +16,9 @@
 
 package eu.cloudnetservice.driver.impl.network.netty;
 
-import io.netty5.channel.Channel;
-import io.netty5.channel.ChannelInitializer;
-import io.netty5.channel.ChannelOption;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.NonNull;
@@ -41,10 +41,12 @@ public class NettyOptionSettingChannelInitializer extends ChannelInitializer<Cha
   protected void initChannel(@NonNull Channel channel) throws Exception {
     // set the channel options in the channel if they are supported
     // this operation is not thread safe as we assume that all options are put into the map at this point
+    var config = channel.config();
+    var supportedOptions = config.getOptions();
     for (var optionEntry : this.options.entrySet()) {
       var option = (ChannelOption<Object>) optionEntry.getKey();
-      if (channel.isOptionSupported(option)) {
-        channel.setOption(option, optionEntry.getValue());
+      if (supportedOptions.containsKey(option)) {
+        config.setOption(option, optionEntry.getValue());
       }
     }
 
