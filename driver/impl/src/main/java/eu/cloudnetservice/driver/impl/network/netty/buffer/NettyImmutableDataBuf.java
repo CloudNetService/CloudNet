@@ -20,12 +20,11 @@ import eu.cloudnetservice.driver.impl.network.netty.NettyUtil;
 import eu.cloudnetservice.driver.impl.network.object.DefaultObjectMapper;
 import eu.cloudnetservice.driver.network.buffer.DataBuf;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
-import io.netty.util.IllegalReferenceCountException;
 import java.lang.reflect.Type;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import lombok.NonNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,7 +36,10 @@ import org.jetbrains.annotations.Nullable;
  */
 public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutableDataBuf {
 
-  protected final ByteBuf buffer;
+  // A pooled ByteBuf may be recycled immediately after release. All views share one
+  // CloudNet reference count and own exactly one Netty reference for their lifetime.
+  private final AtomicInteger references;
+  private final ByteBuf buffer;
 
   // transaction offset data
   protected int readOffset;
@@ -51,6 +53,12 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   public NettyImmutableDataBuf(@NonNull ByteBuf buffer) {
     this.buffer = buffer;
+    this.references = new AtomicInteger(1);
+  }
+
+  NettyImmutableDataBuf(@NonNull NettyImmutableDataBuf source) {
+    this.buffer = source.buffer();
+    this.references = source.references;
   }
 
   /**
@@ -58,7 +66,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public boolean readBoolean() {
-    return this.buffer.readBoolean();
+    return this.buffer().readBoolean();
   }
 
   /**
@@ -66,7 +74,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public byte readByte() {
-    return this.buffer.readByte();
+    return this.buffer().readByte();
   }
 
   /**
@@ -74,7 +82,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public int readInt() {
-    return this.buffer.readInt();
+    return this.buffer().readInt();
   }
 
   /**
@@ -82,7 +90,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public short readShort() {
-    return this.buffer.readShort();
+    return this.buffer().readShort();
   }
 
   /**
@@ -90,7 +98,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public long readLong() {
-    return this.buffer.readLong();
+    return this.buffer().readLong();
   }
 
   /**
@@ -98,7 +106,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public float readFloat() {
-    return this.buffer.readFloat();
+    return this.buffer().readFloat();
   }
 
   /**
@@ -106,7 +114,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public double readDouble() {
-    return this.buffer.readDouble();
+    return this.buffer().readDouble();
   }
 
   /**
@@ -114,7 +122,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public char readChar() {
-    return this.buffer.readChar();
+    return this.buffer().readChar();
   }
 
   /**
@@ -122,7 +130,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public byte[] readByteArray() {
-    var buf = this.buffer;
+    var buf = this.buffer();
     var bytes = new byte[NettyUtil.readVarInt(buf)];
     buf.readBytes(bytes, 0, bytes.length);
     return bytes;
@@ -150,7 +158,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public @NonNull DataBuf readDataBuf() {
-    var buf = this.buffer;
+    var buf = this.buffer();
     var length = NettyUtil.readVarInt(buf);
     return readFrom(buf, length);
   }
@@ -167,7 +175,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
       throw new IndexOutOfBoundsException("Invalid payload length " + length);
     }
 
-    return new NettyImmutableDataBuf(Unpooled.buffer(length).writeBytes(source, length));
+    return new NettyImmutableDataBuf(NettyDataBufFactory.allocate(length).writeBytes(source, length));
   }
 
   /**
@@ -175,7 +183,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public byte[] toByteArray() {
-    var buf = this.buffer;
+    var buf = this.buffer();
     var bytes = new byte[buf.readableBytes()];
     buf.readBytes(bytes, 0, bytes.length);
     return bytes;
@@ -219,7 +227,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public int readableBytes() {
-    return this.buffer.readableBytes();
+    return this.buffer().readableBytes();
   }
 
   /**
@@ -227,7 +235,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public int readerOffset() {
-    return this.buffer.readerIndex();
+    return this.buffer().readerIndex();
   }
 
   /**
@@ -235,7 +243,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public @NonNull DataBuf readerOffset(int offset) {
-    this.buffer.readerIndex(offset);
+    this.buffer().readerIndex(offset);
     return this;
   }
 
@@ -244,7 +252,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public @NonNull DataBuf advanceReaderOffset(int delta) {
-    this.buffer.skipBytes(delta);
+    this.buffer().skipBytes(delta);
     return this;
   }
 
@@ -253,7 +261,8 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public @NonNull ByteBuffer readableNioBuffer() {
-    return this.buffer.nioBuffer(0, this.buffer.writerIndex()).asReadOnlyBuffer().position(this.buffer.readerIndex());
+    var buf = this.buffer();
+    return buf.nioBuffer(0, buf.writerIndex()).asReadOnlyBuffer().position(buf.readerIndex());
   }
 
   /**
@@ -261,8 +270,9 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public @NonNull DataBuf startTransaction() {
-    this.readOffset = this.buffer.readerIndex();
-    this.writeOffset = this.buffer.writerIndex();
+    var buf = this.buffer();
+    this.readOffset = buf.readerIndex();
+    this.writeOffset = buf.writerIndex();
     return this;
   }
 
@@ -271,9 +281,10 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public @NonNull DataBuf redoTransaction() {
-    this.buffer.readerIndex(this.readOffset);
-    if (!this.buffer.isReadOnly()) {
-      this.buffer.writerIndex(this.writeOffset);
+    var buf = this.buffer();
+    buf.readerIndex(this.readOffset);
+    if (!buf.isReadOnly()) {
+      buf.writerIndex(this.writeOffset);
     }
 
     return this;
@@ -284,7 +295,9 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public @NonNull DataBuf.Mutable asMutable() {
-    var buf = this.buffer.copy();
+    var source = this.buffer();
+    var length = source.readableBytes();
+    var buf = NettyDataBufFactory.allocate(length).writeBytes(source, source.readerIndex(), length);
     return new NettyMutableDataBuf(buf);
   }
 
@@ -293,7 +306,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public boolean accessible() {
-    return this.buffer.refCnt() > 0;
+    return this.references.get() > 0;
   }
 
   /**
@@ -301,7 +314,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public int acquires() {
-    return this.buffer.refCnt();
+    return this.references.get();
   }
 
   /**
@@ -309,7 +322,13 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public @NonNull DataBuf acquire() {
-    this.buffer.retain();
+    int count;
+    do {
+      count = this.references.get();
+      if (count == 0 || count == Integer.MAX_VALUE) {
+        throw new IllegalStateException("Cannot acquire buffer with reference count " + count);
+      }
+    } while (!this.references.compareAndSet(count, count + 1));
     return this;
   }
 
@@ -318,10 +337,8 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public void release() {
-    try {
+    if (this.references.getAndUpdate(count -> Math.max(0, count - 1)) == 1) {
       this.buffer.release();
-    } catch (IllegalReferenceCountException _) {
-      // possible double-free error due to a race, ignore
     }
   }
 
@@ -330,14 +347,8 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public void forceRelease() {
-    try {
-      var buffer = this.buffer;
-      var count = buffer.refCnt();
-      if (count > 0) {
-        buffer.release(count);
-      }
-    } catch (IllegalReferenceCountException _) {
-      // possible double-free error due to a race, ignore
+    if (this.references.getAndSet(0) > 0) {
+      this.buffer.release();
     }
   }
 
@@ -354,7 +365,7 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    */
   @Override
   public @NonNull String toString() {
-    return "NettyImmutableDataBuf[buffer=" + this.buffer + "]";
+    return "NettyImmutableDataBuf[buffer=" + (this.accessible() ? this.buffer() : "released") + "]";
   }
 
   /**
@@ -363,6 +374,11 @@ public sealed class NettyImmutableDataBuf implements DataBuf permits NettyMutabl
    * @return the wrapped netty byte buf.
    */
   public @NonNull ByteBuf buffer() {
+    // The caller must own a reference throughout each operation. DataBuf reads and writes
+    // are not thread-safe, so only lifetime operations need volatile access to the count.
+    if (this.references.getPlain() == 0) {
+      throw new IllegalStateException("Buffer already released");
+    }
     return this.buffer;
   }
 }

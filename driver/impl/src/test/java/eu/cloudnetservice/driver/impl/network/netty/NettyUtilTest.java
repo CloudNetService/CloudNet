@@ -17,6 +17,10 @@
 package eu.cloudnetservice.driver.impl.network.netty;
 
 import eu.cloudnetservice.driver.DriverEnvironment;
+import io.netty.buffer.AdaptiveByteBufAllocator;
+import io.netty.buffer.ByteBufAllocator;
+import io.netty.buffer.PooledByteBufAllocator;
+import io.netty.buffer.UnpooledByteBufAllocator;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.handler.ssl.OpenSsl;
 import io.netty.handler.ssl.SslProvider;
@@ -24,6 +28,19 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 public class NettyUtilTest {
+
+  @Test
+  void testBufferAllocatorSelection() {
+    Assertions.assertSame(ByteBufAllocator.DEFAULT, NettyUtil.selectBufferAllocator("netty-default"));
+    Assertions.assertSame(ByteBufAllocator.DEFAULT, NettyUtil.selectBufferAllocator("unknown"));
+    Assertions.assertSame(PooledByteBufAllocator.DEFAULT, NettyUtil.selectBufferAllocator("pooled"));
+    Assertions.assertSame(UnpooledByteBufAllocator.DEFAULT, NettyUtil.selectBufferAllocator("unpooled"));
+    var adaptive = NettyUtil.selectBufferAllocator("adaptive");
+    Assertions.assertInstanceOf(AdaptiveByteBufAllocator.class, adaptive);
+    if (ByteBufAllocator.DEFAULT instanceof AdaptiveByteBufAllocator) {
+      Assertions.assertSame(ByteBufAllocator.DEFAULT, adaptive);
+    }
+  }
 
   @Test
   void testBossEventLoopGroupCreation() {

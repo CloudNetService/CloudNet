@@ -19,9 +19,12 @@ package eu.cloudnetservice.driver.impl.network.netty;
 import eu.cloudnetservice.driver.DriverEnvironment;
 import eu.cloudnetservice.driver.impl.network.scheduler.NetworkTaskScheduler;
 import eu.cloudnetservice.driver.impl.network.scheduler.ScalingNetworkTaskScheduler;
+import io.netty.buffer.AdaptiveByteBufAllocator;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
+import io.netty.buffer.PooledByteBufAllocator;
+import io.netty.buffer.UnpooledByteBufAllocator;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFactory;
 import io.netty.channel.EventLoopGroup;
@@ -70,7 +73,8 @@ public final class NettyUtil {
       SELECTED_SSL_PROVIDER = SslProvider.OPENSSL;
     }
 
-    SELECTED_BUFFER_ALLOCATOR = ByteBufAllocator.DEFAULT;
+    var preferredAllocator = System.getProperty("cloudnet.net.preferred-buffer-allocator", "netty-default");
+    SELECTED_BUFFER_ALLOCATOR = selectBufferAllocator(preferredAllocator);
 
     // select the transport type to use for netty
     var disableNativeTransport = Boolean.getBoolean("cloudnet.net.no-native");
@@ -84,6 +88,17 @@ public final class NettyUtil {
 
   private NettyUtil() {
     throw new UnsupportedOperationException();
+  }
+
+  static @NonNull ByteBufAllocator selectBufferAllocator(@NonNull String preference) {
+    return switch (preference) {
+      case "adaptive" -> ByteBufAllocator.DEFAULT instanceof AdaptiveByteBufAllocator adaptive
+        ? adaptive
+        : new AdaptiveByteBufAllocator();
+      case "pooled" -> PooledByteBufAllocator.DEFAULT;
+      case "unpooled" -> UnpooledByteBufAllocator.DEFAULT;
+      default -> ByteBufAllocator.DEFAULT;
+    };
   }
 
   /**
@@ -267,7 +282,9 @@ public final class NettyUtil {
   }
 
   /**
-   * Get the selected allocator for buffers that should be used for all buffer allocations.
+   * Gets the allocator shared by CloudNet channels and data buffers. Set
+   * {@code cloudnet.net.preferred-buffer-allocator} to {@code adaptive}, {@code pooled} or {@code unpooled}
+   * at startup to override Netty's choice. The default {@code netty-default} and unknown values defer to Netty.
    *
    * @return the selected allocator for buffers that should be used for all buffer allocations.
    */

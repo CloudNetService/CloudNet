@@ -52,7 +52,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable writeBoolean(boolean b) {
-    this.buffer.writeBoolean(b);
+    this.buffer().writeBoolean(b);
     return this;
   }
 
@@ -61,7 +61,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable writeInt(int integer) {
-    this.buffer.writeInt(integer);
+    this.buffer().writeInt(integer);
     return this;
   }
 
@@ -70,7 +70,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable writeByte(byte b) {
-    this.buffer.writeByte(b);
+    this.buffer().writeByte(b);
     return this;
   }
 
@@ -79,7 +79,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable writeShort(short s) {
-    this.buffer.writeShort(s);
+    this.buffer().writeShort(s);
     return this;
   }
 
@@ -88,7 +88,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable writeLong(long l) {
-    this.buffer.writeLong(l);
+    this.buffer().writeLong(l);
     return this;
   }
 
@@ -97,7 +97,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable writeFloat(float f) {
-    this.buffer.writeFloat(f);
+    this.buffer().writeFloat(f);
     return this;
   }
 
@@ -106,7 +106,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable writeDouble(double d) {
-    this.buffer.writeDouble(d);
+    this.buffer().writeDouble(d);
     return this;
   }
 
@@ -115,7 +115,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable writeChar(char c) {
-    this.buffer.writeChar(c);
+    this.buffer().writeChar(c);
     return this;
   }
 
@@ -133,9 +133,10 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
   @Override
   public @NonNull DataBuf.Mutable writeByteArray(byte[] b, int amount) {
     var sizeBytes = NettyUtil.varIntBytes(amount);
-    this.buffer.ensureWritable(sizeBytes + amount);
-    NettyUtil.writeVarInt(this.buffer, amount);
-    this.buffer.writeBytes(b, 0, amount);
+    var target = this.buffer();
+    target.ensureWritable(sizeBytes + amount);
+    NettyUtil.writeVarInt(target, amount);
+    target.writeBytes(b, 0, amount);
     return this;
   }
 
@@ -144,7 +145,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable writeUniqueId(@NonNull UUID uuid) {
-    this.buffer.ensureWritable(Long.BYTES * 2);
+    this.buffer().ensureWritable(Long.BYTES * 2);
     return this.writeLong(uuid.getMostSignificantBits()).writeLong(uuid.getLeastSignificantBits());
   }
 
@@ -166,9 +167,10 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
     try {
       var readableBytes = buf.readableBytes();
       var sizeBytes = NettyUtil.varIntBytes(readableBytes);
-      this.buffer.ensureWritable(sizeBytes + readableBytes);
-      NettyUtil.writeVarInt(this.buffer, readableBytes);
-      this.buffer.writeBytes(((NettyImmutableDataBuf) buf).buffer);
+      var target = this.buffer();
+      target.ensureWritable(sizeBytes + readableBytes);
+      NettyUtil.writeVarInt(target, readableBytes);
+      target.writeBytes(((NettyImmutableDataBuf) buf).buffer());
     } finally {
       buf.redoTransaction().release();
     }
@@ -201,7 +203,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf.Mutable ensureWriteable(int bytes) {
-    this.buffer.ensureWritable(bytes);
+    this.buffer().ensureWritable(bytes);
     return this;
   }
 
@@ -210,7 +212,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public int writeableBytes() {
-    return this.buffer.writableBytes();
+    return this.buffer().writableBytes();
   }
 
   /**
@@ -218,7 +220,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public int writerOffset() {
-    return this.buffer.writerIndex();
+    return this.buffer().writerIndex();
   }
 
   /**
@@ -226,7 +228,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf writerOffset(int offset) {
-    this.buffer.writerIndex(offset);
+    this.buffer().writerIndex(offset);
     return this;
   }
 
@@ -235,7 +237,8 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf advanceWriterOffset(int delta) {
-    this.buffer.writerIndex(this.buffer.writerIndex() + delta);
+    var buf = this.buffer();
+    buf.writerIndex(buf.writerIndex() + delta);
     return this;
   }
 
@@ -244,7 +247,8 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull ByteBuffer writeableNioBuffer() {
-    return this.buffer.nioBuffer(0, this.buffer.capacity()).position(this.buffer.writerIndex());
+    var buf = this.buffer();
+    return buf.nioBuffer(0, buf.capacity()).position(buf.writerIndex());
   }
 
   /**
@@ -252,7 +256,7 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull DataBuf asImmutable() {
-    return new NettyImmutableDataBuf(this.buffer);
+    return new NettyImmutableDataBuf(this);
   }
 
   /**
@@ -260,6 +264,6 @@ public final class NettyMutableDataBuf extends NettyImmutableDataBuf implements 
    */
   @Override
   public @NonNull String toString() {
-    return "NettyMutableDataBuf[buffer=" + this.buffer + "]";
+    return "NettyMutableDataBuf[buffer=" + (this.accessible() ? this.buffer() : "released") + "]";
   }
 }

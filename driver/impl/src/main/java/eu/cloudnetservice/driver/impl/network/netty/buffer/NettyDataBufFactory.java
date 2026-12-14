@@ -18,10 +18,11 @@ package eu.cloudnetservice.driver.impl.network.netty.buffer;
 
 import com.google.common.base.Preconditions;
 import dev.derklaro.aerogel.auto.annotation.Provides;
+import eu.cloudnetservice.driver.impl.network.netty.NettyUtil;
 import eu.cloudnetservice.driver.network.buffer.DataBuf;
 import eu.cloudnetservice.driver.network.buffer.DataBufFactory;
 import eu.cloudnetservice.driver.registry.AutoService;
-import io.netty.buffer.Unpooled;
+import io.netty.buffer.ByteBuf;
 import jakarta.inject.Singleton;
 import lombok.NonNull;
 
@@ -46,6 +47,10 @@ public class NettyDataBufFactory implements DataBufFactory {
   public NettyDataBufFactory() {
   }
 
+  static @NonNull ByteBuf allocate(int size) {
+    return NettyUtil.selectedBufferAllocator().directBuffer(size);
+  }
+
   /**
    * {@inheritDoc}
    */
@@ -59,7 +64,7 @@ public class NettyDataBufFactory implements DataBufFactory {
    */
   @Override
   public @NonNull DataBuf fromBytes(byte[] bytes) {
-    return new NettyImmutableDataBuf(Unpooled.buffer(bytes.length).writeBytes(bytes));
+    return new NettyImmutableDataBuf(allocate(bytes.length).writeBytes(bytes));
   }
 
   /**
@@ -71,7 +76,7 @@ public class NettyDataBufFactory implements DataBufFactory {
 
     // create a full copy of the buffer
     var buffer = ((NettyImmutableDataBuf) dataBuf).buffer();
-    return new NettyImmutableDataBuf(buffer.copy(0, buffer.writerIndex()));
+    return new NettyImmutableDataBuf(allocate(buffer.writerIndex()).writeBytes(buffer, 0, buffer.writerIndex()));
   }
 
   /**
@@ -83,7 +88,7 @@ public class NettyDataBufFactory implements DataBufFactory {
 
     // create a full copy of the buffer
     var buffer = ((NettyImmutableDataBuf) dataBuf).buffer();
-    return new NettyMutableDataBuf(buffer.copy(0, buffer.writerIndex()));
+    return new NettyMutableDataBuf(allocate(buffer.writerIndex()).writeBytes(buffer, 0, buffer.writerIndex()));
   }
 
   /**
@@ -91,7 +96,6 @@ public class NettyDataBufFactory implements DataBufFactory {
    */
   @Override
   public @NonNull DataBuf.Mutable createWithExpectedSize(int byteSize) {
-    // DataBuf permits repeated release calls. A recycled ByteBuf could already belong to another packet.
-    return new NettyMutableDataBuf(Unpooled.buffer(byteSize));
+    return new NettyMutableDataBuf(allocate(byteSize));
   }
 }
