@@ -38,7 +38,12 @@ public final class PaperclipClassLoaderTransformer implements ClassTransformer {
   private static final String CLASS_LOADER_GET_PARENT_METHOD = "getParent";
   private static final String CLASS_LOADER_INTERNAL_NAME = "java/lang/ClassLoader";
   private static final String PAPERCLIP_INDICATOR_METHOD = "extractAndApplyPatches";
+  private static final String PAPERCLIP_INTERNAL_NAME = "io/papermc/paperclip/Paperclip";
 
+  // marker if we're running leaf paper. patching is delegated to QuantumLeaper but the
+  // original Paperclip class still exists and creates the class that must use the system
+  // loader as the parent
+  private final boolean leaf;
   // need to check by package and not by exact class name, as the real paperclip main class is just
   // a dummy implementation to check if the correct java version for the paper version is being used
   private final String mainClassPackage;
@@ -48,6 +53,7 @@ public final class PaperclipClassLoaderTransformer implements ClassTransformer {
    */
   public PaperclipClassLoaderTransformer() {
     this.mainClassPackage = findPaperclipMainClassPackage();
+    this.leaf = ClassLoader.getSystemClassLoader().getResource("cn/dreeam/leaper/QuantumLeaper.class") != null;
   }
 
   /**
@@ -83,6 +89,10 @@ public final class PaperclipClassLoaderTransformer implements ClassTransformer {
    */
   @Override
   public @NonNull TransformWillingness classTransformWillingness(@NonNull String internalClassName) {
+    if (this.leaf && internalClassName.equals(PAPERCLIP_INTERNAL_NAME)) {
+      return TransformWillingness.ACCEPT;
+    }
+
     var lastPkgDelimIdx = internalClassName.lastIndexOf('/');
     if (lastPkgDelimIdx == this.mainClassPackage.length() && internalClassName.startsWith(this.mainClassPackage)) {
       return TransformWillingness.ACCEPT;
@@ -99,7 +109,8 @@ public final class PaperclipClassLoaderTransformer implements ClassTransformer {
     var hasPaperclipMainClassIndicatorMethod = original.methods()
       .stream()
       .anyMatch(method -> method.methodName().equalsString(PAPERCLIP_INDICATOR_METHOD));
-    if (!hasPaperclipMainClassIndicatorMethod) {
+    var isLeafPaperclip = this.leaf && original.thisClass().asInternalName().equals(PAPERCLIP_INTERNAL_NAME);
+    if (!hasPaperclipMainClassIndicatorMethod && !isLeafPaperclip) {
       return ClassTransform.ACCEPT_ALL;
     }
 
