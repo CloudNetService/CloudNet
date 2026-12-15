@@ -20,10 +20,16 @@ import eu.cloudnetservice.driver.service.ServiceTemplate;
 import eu.cloudnetservice.modules.s3.config.S3TemplateStorageConfig;
 import eu.cloudnetservice.modules.s3.impl.S3TemplateStorage;
 import eu.cloudnetservice.modules.s3.impl.S3TemplateStorageModule;
+import eu.cloudnetservice.utils.base.io.ZipUtil;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -31,6 +37,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -218,5 +225,100 @@ class S3TemplateStorageTest {
     Assertions.assertTrue(storage.delete(TEMPLATE));
     Assertions.assertFalse(storage.contains(TEMPLATE));
     Assertions.assertFalse(storage.hasFile(TEMPLATE, "test.txt"));
+  }
+
+  @Test
+  @Order(120)
+  void testDeleteMissingTemplate() {
+    Assertions.assertTrue(storage.delete(template("missing", "template")));
+  }
+
+  @Test
+  @Order(130)
+  void testCopyIntoNewTemplate(@TempDir Path source) throws IOException {
+    Files.writeString(source.resolve("server.properties"), "motd=hello");
+    Files.createDirectories(source.resolve("plugins/Test"));
+    Files.writeString(source.resolve("plugins/Test/config.yml"), "hello: world");
+
+    // same steps as the template copy command
+    var target = template("copy", "target");
+    Assertions.assertTrue(storage.delete(target));
+    Assertions.assertTrue(storage.create(target));
+    try (var stream = new ZipInputStream(ZipUtil.zipToStream(source))) {
+      Assertions.assertTrue(storage.deploy(target, stream));
+    }
+
+    Assertions.assertEquals("motd=hello", readFile(target, "server.properties"));
+    Assertions.assertEquals("hello: world", readFile(target, "plugins/Test/config.yml"));
+  }
+
+  @Test
+  @Order(140)
+  void testTemplatesWithSameNamePrefixAreIsolated(@TempDir Path target) throws IOException {
+    var lobby = template("isolated", "lobby");
+    var lobby2 = template("isolated", "lobby2");
+    var lobbyOld = template("isolated", "lobby-old");
+    writeFile(lobby, "a.txt", "a");
+    writeFile(lobby2, "b.txt", "b");
+    writeFile(lobbyOld, "c/d.txt", "d");
+
+    Assertions.assertTrue(storage.pull(lobby, target));
+    Assertions.assertEquals(Map.of("a.txt", "a"), readTree(target));
+
+    Assertions.assertTrue(storage.delete(lobby));
+    Assertions.assertFalse(storage.contains(lobby));
+    Assertions.assertTrue(storage.hasFile(lobby2, "b.txt"));
+    Assertions.assertTrue(storage.hasFile(lobbyOld, "c/d.txt"));
+  }
+
+  @Test
+  @Order(150)
+  void testTemplateWithMoreThanThousandFiles(@TempDir Path source, @TempDir Path target) throws IOException {
+    var fileCount = 1100;
+    for (var i = 0; i < fileCount; i++) {
+      Files.writeString(source.resolve("file-" + i + ".txt"), Integer.toString(i));
+    }
+
+    var template = template("large", "template");
+    Assertions.assertTrue(storage.deployDirectory(template, source, null));
+    Assertions.assertEquals(fileCount, storage.listFiles(template, "", true).size());
+
+    Assertions.assertTrue(storage.pull(template, target));
+    Assertions.assertEquals(fileCount, readTree(target).size());
+
+    Assertions.assertTrue(storage.delete(template));
+    Assertions.assertFalse(storage.contains(template));
+  }
+
+  private static ServiceTemplate template(String prefix, String name) {
+    return ServiceTemplate.builder().prefix(prefix).name(name).storage("s3").build();
+  }
+
+  private static void writeFile(ServiceTemplate template, String path, String content) throws IOException {
+    try (var stream = storage.newOutputStream(template, path)) {
+      Assertions.assertNotNull(stream);
+      stream.write(content.getBytes(StandardCharsets.UTF_8));
+    }
+  }
+
+  private static String readFile(ServiceTemplate template, String path) throws IOException {
+    try (var stream = storage.newInputStream(template, path)) {
+      Assertions.assertNotNull(stream);
+      return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+    }
+  }
+
+  private static Map<String, String> readTree(Path root) throws IOException {
+    try (var files = Files.walk(root)) {
+      return files.filter(Files::isRegularFile).collect(Collectors.toMap(
+        path -> root.relativize(path).toString().replace('\\', '/'),
+        path -> {
+          try {
+            return Files.readString(path);
+          } catch (IOException exception) {
+            throw new IllegalStateException(exception);
+          }
+        }));
+    }
   }
 }
