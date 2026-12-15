@@ -258,8 +258,11 @@ public final class TemplateCommand {
           return;
         }
 
-        targetStorage.deploy(targetTemplate, stream);
-        source.sendMessage(i18n.translate("command-template-copy-success", sourceTemplate, targetTemplate));
+        if (targetStorage.deploy(targetTemplate, stream)) {
+          source.sendMessage(i18n.translate("command-template-copy-success", sourceTemplate, targetTemplate));
+        } else {
+          source.sendMessage(i18n.translate("command-template-copy-deploy-failed", sourceTemplate, targetTemplate));
+        }
       } catch (IOException exception) {
         source.sendMessage(i18n.translate("command-template-copy-failed"));
       }
