@@ -39,7 +39,7 @@ postgresqlConnector = "42.7.15"
 mariadbConnector = "4.0.0"
 
 # general
-oshi = "7.8.2"
+oshi = "7.9.0"
 gulf = "0.0.1"
 vavr = "1.1.0"
 sshj = "0.41.2"
