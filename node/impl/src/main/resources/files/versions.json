@@ -89,6 +89,22 @@
       "website": "https://papermc.io",
       "versions": [
         {
+          "name": "26.4.1",
+          "cacheFiles": false,
+          "properties": {
+            "copy": {
+              "cache/.*": "/",
+              "versions/.*": "/",
+              "paper\\.jar": "paper.jar"
+            },
+            "jvmOptions": [
+              "-Dpaperclip.patchonly=true"
+            ],
+            "fetchOverPaperApi": true,
+            "versionGroup": "26.4.1"
+          }
+        },
+        {
           "name": "26.4",
           "cacheFiles": false,
           "properties": {
@@ -781,8 +797,12 @@
       ],
       "versions": [
         {
+          "name": "26.4.1",
+          "url": "https://files.mcjars.app/spigot/26.4.1/4679/server.jar"
+        },
+        {
           "name": "26.4",
-          "url": "https://files.mcjars.app/spigot/26.4/4671/server.jar"
+          "url": "https://files.mcjars.app/spigot/26.4/4678/server.jar"
         },
         {
           "name": "26.3",
@@ -903,6 +923,26 @@
       ],
       "website": "https://fabricmc.net",
       "versions": [
+        {
+          "name": "26.4.1",
+          "cacheFiles": false,
+          "properties": {
+            "copy": {
+              "fabric-server-launch\\.jar": "fabric.jar",
+              "libraries/.*": "/",
+              "versions/.*": "/",
+              "server\\.jar": "server.jar"
+            },
+            "parameters": [
+              "server",
+              "-mcversion",
+              "%version%",
+              "-downloadMinecraft"
+            ],
+            "fetchOverFabricApi": true
+          },
+          "minJavaVersion": 25
+        },
         {
           "name": "26.4",
           "cacheFiles": false,
@@ -1235,14 +1275,14 @@
           "cacheFiles": false,
           "properties": {
             "fetchOverPaperApi": true,
-            "versionGroup": "4.4.1-SNAPSHOT"
+            "versionGroup": "4.4.1"
           }
         },
         {
-          "name": "4.4.0",
+          "name": "4.4.1",
           "properties": {
             "fetchOverPaperApi": true,
-            "versionGroup": "4.4.0"
+            "versionGroup": "4.4.1"
           }
         },
         {
@@ -1277,6 +1317,10 @@
         "DOWNLOAD"
       ],
       "versions": [
+        {
+          "name": "26.4.1",
+          "url": "https://files.mcjars.app/loohp-limbo/26.4.1/78/server.jar"
+        },
         {
           "name": "26.4",
           "url": "https://files.mcjars.app/loohp-limbo/26.4/77/server.jar"
