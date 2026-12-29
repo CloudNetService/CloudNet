@@ -35,6 +35,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -71,6 +72,7 @@ import software.amazon.awssdk.services.s3.model.S3Object;
 public class S3TemplateStorage implements TemplateStorage {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(S3TemplateStorage.class);
+  private static final int MAX_OBJECTS_PER_DELETE = 1000;
 
   private final S3Client client;
   private final S3TemplateStorageModule module;
@@ -162,11 +164,11 @@ public class S3TemplateStorage implements TemplateStorage {
   public boolean pull(@NonNull ServiceTemplate template, @NonNull Path directory) {
     try {
       // get the repo path
-      var templatePath = this.getBucketPath(template);
+      var templatePrefix = this.getTemplatePrefix(template);
       // list all files
-      return this.listAllObjects(templatePath, null, content -> {
+      return this.listAllObjects(templatePrefix, null, content -> {
         // filter the content key
-        var target = directory.resolve(content.key().substring(templatePath.length() + 1));
+        var target = directory.resolve(content.key().substring(templatePrefix.length()));
 
         // this prevents accidental exceptions created due to dum s3 guis which are creating "directories". As we all
         // know s3 has no directories but the guis just create an object on the s3 and put further objects on the
@@ -218,19 +220,34 @@ public class S3TemplateStorage implements TemplateStorage {
   @Override
   public boolean delete(@NonNull ServiceTemplate template) {
     // get the contents we want to delete
-    Set<ObjectIdentifier> toDelete = new HashSet<>();
-    this.listAllObjects(
-      this.getBucketPath(template),
+    List<ObjectIdentifier> toDelete = new ArrayList<>();
+    var listed = this.listAllObjects(
+      this.getTemplatePrefix(template),
       null,
       object -> toDelete.add(ObjectIdentifier.builder().key(object.key()).build()));
+    if (!listed) {
+      return false;
+    }
 
     try {
-      // build the delete request
-      var deleteRequest = DeleteObjectsRequest.builder()
-        .bucket(this.config().bucket())
-        .delete(Delete.builder().quiet(true).objects(toDelete).build())
-        .build();
-      this.client.deleteObjects(deleteRequest);
+      // s3 rejects delete requests without any objects or with more than 1000 objects, send them in chunks
+      for (var start = 0; start < toDelete.size(); start += MAX_OBJECTS_PER_DELETE) {
+        var chunk = toDelete.subList(start, Math.min(start + MAX_OBJECTS_PER_DELETE, toDelete.size()));
+        var deleteRequest = DeleteObjectsRequest.builder()
+          .bucket(this.config().bucket())
+          .delete(Delete.builder().quiet(true).objects(chunk).build())
+          .build();
+        var response = this.client.deleteObjects(deleteRequest);
+        if (response.hasErrors() && !response.errors().isEmpty()) {
+          LOGGER.error(
+            "Unable to delete {} objects of template {} from s3 bucket {}, first error: {}",
+            response.errors().size(),
+            template,
+            this.config().bucket(),
+            response.errors().getFirst());
+          return false;
+        }
+      }
       // success
       return true;
     } catch (Exception exception) {
@@ -252,7 +269,7 @@ public class S3TemplateStorage implements TemplateStorage {
         .maxKeys(1)
         .fetchOwner(false)
         .bucket(this.config().bucket())
-        .prefix(this.getBucketPath(template))
+        .prefix(this.getTemplatePrefix(template))
         .build();
       return !this.client.listObjectsV2(request).contents().isEmpty();
     } catch (Exception exception) {
@@ -407,9 +424,14 @@ public class S3TemplateStorage implements TemplateStorage {
   ) {
     // get the initial data we need to strip off
     var initialStrip = this.getBucketPath(template).length();
+    // the trailing slash prevents matching sibling directories (for example hello2 when listing hello)
+    var dirPrefix = this.getBucketPath(template, dir);
+    if (!dirPrefix.endsWith("/")) {
+      dirPrefix += '/';
+    }
     // collect all files
     Collection<FileInfo> files = new ArrayList<>();
-    this.listAllObjects(this.getBucketPath(template, dir), null, object -> {
+    this.listAllObjects(dirPrefix, null, object -> {
       var parts = object.key().split("/");
       files.add(new FileInfo(
         object.key().substring(initialStrip),
@@ -583,8 +605,8 @@ public class S3TemplateStorage implements TemplateStorage {
       }
 
       // check if there is a need to continue
-      if (response.isTruncated() && response.continuationToken() != null) {
-        return this.listAllObjects(prefix, response.continuationToken(), handler);
+      if (response.isTruncated() && response.nextContinuationToken() != null) {
+        return this.listAllObjects(prefix, response.nextContinuationToken(), handler);
       } else {
         // no need to continue - success!
         return true;
@@ -609,6 +631,11 @@ public class S3TemplateStorage implements TemplateStorage {
 
   protected @NonNull String getBucketPath(@NonNull ServiceTemplate template) {
     return String.format("%s/%s", template.prefix(), template.name());
+  }
+
+  protected @NonNull String getTemplatePrefix(@NonNull ServiceTemplate template) {
+    // the trailing slash ensures that only objects of this template match (Lobby/default must not match Lobby/default2)
+    return this.getBucketPath(template) + '/';
   }
 
   protected @NonNull String getBucketPath(@NonNull ServiceTemplate template, @NonNull String subPath) {
