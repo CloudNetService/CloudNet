@@ -59,14 +59,14 @@ public final class ResourceResolver {
     }
 
     // try via class url instead
-    var callingClassResource = caller.getResource(caller.getSimpleName() + ".class");
+    var expectedUrlSuffix = caller.getName().replace('.', '/') + ".class";
+    var callingClassResource = caller.getResource("/" + expectedUrlSuffix);
     if (callingClassResource == null) {
       throw resolveError(caller, "missing possibility to resolve class url");
     }
 
     // sanity check: validate that we actually got the correct url
     var fullResourceUrl = callingClassResource.toExternalForm();
-    var expectedUrlSuffix = caller.getCanonicalName().replace('.', '/') + ".class";
     if (!fullResourceUrl.endsWith(expectedUrlSuffix)) {
       throw resolveError(
         caller,
