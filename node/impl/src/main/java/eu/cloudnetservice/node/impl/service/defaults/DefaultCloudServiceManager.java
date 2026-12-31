@@ -174,10 +174,14 @@ public class DefaultCloudServiceManager implements InternalCloudServiceManager {
     // schedule the service watchdog to run once per second
     mainThread.scheduleTask(() -> {
       for (var service : this.localCloudServices()) {
-        if (service.lifeCycle() == ServiceLifeCycle.RUNNING && !service.alive()) {
-          eventManager.callEvent(new CloudServicePreForceStopEvent(service));
-          service.stop();
-          LOGGER.debug("Stopped dead service {}", service.serviceId().name());
+        try {
+          if (service.lifeCycle() == ServiceLifeCycle.RUNNING && !service.alive()) {
+            eventManager.callEvent(new CloudServicePreForceStopEvent(service));
+            service.stop();
+            LOGGER.debug("Stopped dead service {}", service.serviceId().name());
+          }
+        } catch (Throwable throwable) {
+          LOGGER.error("Unable to stop dead service {}", service.serviceId().name(), throwable);
         }
       }
       return null;
