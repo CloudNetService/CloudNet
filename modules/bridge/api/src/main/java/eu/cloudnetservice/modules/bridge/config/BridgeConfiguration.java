@@ -80,7 +80,19 @@ public final class BridgeConfiguration {
     @NonNull Collection<String> hubCommandNames,
     @NonNull Collection<ProxyFallbackConfiguration> fallbackConfigurations
   ) {
+    this(prefix, localizedMessages, excludedGroups, hubCommandNames, fallbackConfigurations, false);
+  }
+
+  public BridgeConfiguration(
+    @NonNull String prefix,
+    @NonNull Map<String, Map<String, String>> localizedMessages,
+    @NonNull Collection<String> excludedGroups,
+    @NonNull Collection<String> hubCommandNames,
+    @NonNull Collection<ProxyFallbackConfiguration> fallbackConfigurations,
+    boolean usePrefixPlaceholder
+  ) {
     this.prefix = prefix;
+    this.usePrefixPlaceholder = usePrefixPlaceholder;
     this.localizedMessages = localizedMessages;
     this.excludedGroups = excludedGroups;
     this.hubCommandNames = hubCommandNames;
