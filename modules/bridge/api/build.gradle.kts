@@ -22,5 +22,6 @@ plugins {
 dependencies {
   api(libs.adventureApi)
   compileOnly(libs.guava)
+  testImplementation(libs.guava)
   compileOnlyApi(projects.wrapperJvm.wrapperJvmApi)
 }

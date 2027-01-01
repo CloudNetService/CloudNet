@@ -54,6 +54,7 @@ public final class BridgeConfiguration {
       .build()));
 
   private final String prefix;
+  private final boolean usePrefixPlaceholder;
   private final Map<String, Map<String, String>> localizedMessages;
 
   private final Collection<String> excludedGroups;
@@ -62,6 +63,7 @@ public final class BridgeConfiguration {
 
   public BridgeConfiguration() {
     this.prefix = "§7Cloud §8| §b";
+    this.usePrefixPlaceholder = false;
     this.localizedMessages = new HashMap<>(DEFAULT_MESSAGES);
     this.excludedGroups = new ArrayList<>();
     this.hubCommandNames = Arrays.asList("hub", "lobby", "leave", "l");
@@ -78,7 +80,31 @@ public final class BridgeConfiguration {
     @NonNull Collection<String> hubCommandNames,
     @NonNull Collection<ProxyFallbackConfiguration> fallbackConfigurations
   ) {
+    this(prefix, localizedMessages, excludedGroups, hubCommandNames, fallbackConfigurations, false);
+  }
+
+  /**
+   * Creates a bridge configuration with optional explicit prefix placement in localized messages.
+   *
+   * @param prefix                 the prefix to insert into messages.
+   * @param localizedMessages      the messages grouped by locale.
+   * @param excludedGroups         the groups excluded from bridge handling.
+   * @param hubCommandNames        the names of the hub command.
+   * @param fallbackConfigurations the proxy fallback configurations.
+   * @param usePrefixPlaceholder   whether messages require an explicit %prefix% placeholder.
+   * @throws NullPointerException if any non-null parameter is null.
+   * @since 4.0
+   */
+  public BridgeConfiguration(
+    @NonNull String prefix,
+    @NonNull Map<String, Map<String, String>> localizedMessages,
+    @NonNull Collection<String> excludedGroups,
+    @NonNull Collection<String> hubCommandNames,
+    @NonNull Collection<ProxyFallbackConfiguration> fallbackConfigurations,
+    boolean usePrefixPlaceholder
+  ) {
     this.prefix = prefix;
+    this.usePrefixPlaceholder = usePrefixPlaceholder;
     this.localizedMessages = localizedMessages;
     this.excludedGroups = excludedGroups;
     this.hubCommandNames = hubCommandNames;
@@ -158,7 +184,10 @@ public final class BridgeConfiguration {
     }
 
     // format the final message
-    var formattedMessage = String.format("%s%s", withPrefix ? this.prefix : "", message);
+    var messagePrefix = withPrefix ? this.prefix : "";
+    var formattedMessage = this.usePrefixPlaceholder || message.contains("%prefix%")
+      ? message.replace("%prefix%", messagePrefix)
+      : messagePrefix + message;
     C component = toComponentConverter.apply(formattedMessage);
 
     // check if the converter was able to convert the message
