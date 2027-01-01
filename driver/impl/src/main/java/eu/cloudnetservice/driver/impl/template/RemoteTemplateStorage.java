@@ -131,6 +131,10 @@ public abstract class RemoteTemplateStorage implements TemplateStorage {
   @Override
   public @NonNull CompletableFuture<Boolean> pullAsync(@NonNull ServiceTemplate template, @NonNull Path directory) {
     return this.zipTemplateAsync(template).thenApply(stream -> {
+      if (stream == null) {
+        return false;
+      }
+
       var zipInputStream = stream instanceof ZipInputStream zis ? zis : new ZipInputStream(stream);
       try (zipInputStream) {
         var destinationPath = ZipUtil.extractZipStream(zipInputStream, directory);
