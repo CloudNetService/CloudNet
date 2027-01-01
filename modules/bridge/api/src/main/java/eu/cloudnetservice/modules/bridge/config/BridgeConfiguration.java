@@ -54,6 +54,8 @@ public final class BridgeConfiguration {
       .build()));
 
   private final String prefix;
+  // When enabled, messages must explicitly include %prefix% to display the prefix.
+  private boolean usePrefixPlaceholder;
   private final Map<String, Map<String, String>> localizedMessages;
 
   private final Collection<String> excludedGroups;
@@ -158,7 +160,10 @@ public final class BridgeConfiguration {
     }
 
     // format the final message
-    var formattedMessage = String.format("%s%s", withPrefix ? this.prefix : "", message);
+    var messagePrefix = withPrefix ? this.prefix : "";
+    var formattedMessage = this.usePrefixPlaceholder || message.contains("%prefix%")
+      ? message.replace("%prefix%", messagePrefix)
+      : messagePrefix + message;
     C component = toComponentConverter.apply(formattedMessage);
 
     // check if the converter was able to convert the message
