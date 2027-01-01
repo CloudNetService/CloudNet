@@ -18,6 +18,7 @@ package eu.cloudnetservice.utils.base.resource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +32,13 @@ public class ResourceResolverTest {
 
     var convertedPath = Assertions.assertDoesNotThrow(() -> Path.of(codeSource));
     Assertions.assertTrue(Files.exists(convertedPath));
+  }
+
+  @Test
+  void testNestedJavaBaseClassResolve() {
+    var enclosingSource = ResourceResolver.resolveCodeSourceOfClass(Map.class);
+    var nestedSource = ResourceResolver.resolveCodeSourceOfClass(Map.Entry.class);
+    Assertions.assertEquals(enclosingSource, nestedSource);
   }
 
   @Test
