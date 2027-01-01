@@ -54,8 +54,7 @@ public final class BridgeConfiguration {
       .build()));
 
   private final String prefix;
-  // When enabled, messages must explicitly include %prefix% to display the prefix.
-  private boolean usePrefixPlaceholder;
+  private final boolean usePrefixPlaceholder;
   private final Map<String, Map<String, String>> localizedMessages;
 
   private final Collection<String> excludedGroups;
@@ -64,6 +63,7 @@ public final class BridgeConfiguration {
 
   public BridgeConfiguration() {
     this.prefix = "§7Cloud §8| §b";
+    this.usePrefixPlaceholder = false;
     this.localizedMessages = new HashMap<>(DEFAULT_MESSAGES);
     this.excludedGroups = new ArrayList<>();
     this.hubCommandNames = Arrays.asList("hub", "lobby", "leave", "l");
@@ -83,6 +83,18 @@ public final class BridgeConfiguration {
     this(prefix, localizedMessages, excludedGroups, hubCommandNames, fallbackConfigurations, false);
   }
 
+  /**
+   * Creates a bridge configuration with optional explicit prefix placement in localized messages.
+   *
+   * @param prefix                 the prefix to insert into messages.
+   * @param localizedMessages      the messages grouped by locale.
+   * @param excludedGroups         the groups excluded from bridge handling.
+   * @param hubCommandNames        the names of the hub command.
+   * @param fallbackConfigurations the proxy fallback configurations.
+   * @param usePrefixPlaceholder   whether messages require an explicit %prefix% placeholder.
+   * @throws NullPointerException if any non-null parameter is null.
+   * @since 4.0
+   */
   public BridgeConfiguration(
     @NonNull String prefix,
     @NonNull Map<String, Map<String, String>> localizedMessages,
