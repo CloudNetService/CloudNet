@@ -54,7 +54,7 @@ public class ProcessServiceLogCache extends AbstractServiceLogCache {
     this.scheduler.schedule(this);
   }
 
-  public void stop() {
+  public synchronized void stop() {
     try {
       var outReader = this.outStreamReader;
       var errReader = this.errStreamReader;
@@ -77,7 +77,7 @@ public class ProcessServiceLogCache extends AbstractServiceLogCache {
     }
   }
 
-  public boolean readProcessOutputContent() {
+  public synchronized boolean readProcessOutputContent() {
     try {
       var outReader = this.outStreamReader;
       var errReader = this.errStreamReader;
