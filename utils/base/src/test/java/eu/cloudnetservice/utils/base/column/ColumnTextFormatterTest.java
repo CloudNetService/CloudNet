@@ -23,6 +23,14 @@ import org.junit.jupiter.api.Test;
 public class ColumnTextFormatterTest {
 
   @Test
+  void testEmptyColumnsOnlyFormatTheHeader() {
+    var formatter = ColumnFormatter.builder().columnTitles("Name", "Rank").build();
+    var lines = formatter.formatLines(ColumnEntry.wrap(), ColumnEntry.wrap());
+
+    Assertions.assertIterableEquals(formatter.formatLines(), lines);
+  }
+
+  @Test
   void testDataFormatting() {
     var formatter = ColumnFormatter.builder()
       .leftSpacer(" ")

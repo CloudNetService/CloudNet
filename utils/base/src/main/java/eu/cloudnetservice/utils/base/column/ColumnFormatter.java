@@ -91,8 +91,8 @@ public final class ColumnFormatter {
    * @throws NullPointerException if the given entries are null.
    */
   public @NonNull Collection<String> formatLines(@NonNull ColumnEntry... entries) {
-    // no entries - no pain, just format the header
-    if (entries.length == 0) {
+    // No columns or no rows, just format the header.
+    if (Arrays.stream(entries).allMatch(entry -> entry.formattedEntries().length == 0)) {
       if (this.formattedColumnTitles == null) {
         // initial formatting of the titles
         var builder = new StringBuilder();
