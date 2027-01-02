@@ -348,7 +348,8 @@ public interface TemplateStorage extends AutoCloseable, Named {
    * When the returned input stream is closed the created temporary zip file will be deleted automatically.
    *
    * @param template the template to download and zip.
-   * @return a task completed with a stream which reads from the pulled and zipped template file.
+   * @return a task completed with a stream which reads from the pulled and zipped template file, or null if the
+   * template doesn't exist.
    * @throws NullPointerException if the given template is null.
    */
   @NonNull
@@ -359,7 +360,8 @@ public interface TemplateStorage extends AutoCloseable, Named {
    * closed the created temporary zip file will be deleted automatically.
    *
    * @param template the template to download and zip.
-   * @return a task completed with a stream which reads from the pulled and zipped template file.
+   * @return a task completed with a stream which reads from the pulled and zipped template file, or null if the
+   * template doesn't exist.
    * @throws NullPointerException if the given template is null.
    */
   @NonNull

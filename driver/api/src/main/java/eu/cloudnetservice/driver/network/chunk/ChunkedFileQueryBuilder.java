@@ -97,7 +97,8 @@ public interface ChunkedFileQueryBuilder {
   /**
    * Queries the data from the remote and completes with an input stream when the transmission was successful.
    *
-   * @return a future completed with an input stream of the transmitted data.
+   * @return a future completed with an input stream of the transmitted data, or null if the requested data was not
+   * found.
    */
   @NonNull
   CompletableFuture<InputStream> query();
@@ -115,7 +116,8 @@ public interface ChunkedFileQueryBuilder {
    * Queries the data from the remote and redirects it into the given file path.
    *
    * @param target the path to the file into which the response data should be written.
-   * @return a future completed with the path to which the transmitted contents were written.
+   * @return a future completed with the path to which the transmitted contents were written, or null if the requested
+   * data was not found.
    * @throws NullPointerException if the given target path is null.
    */
   @NonNull

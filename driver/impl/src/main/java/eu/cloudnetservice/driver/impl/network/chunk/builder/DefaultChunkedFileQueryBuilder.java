@@ -140,9 +140,19 @@ public class DefaultChunkedFileQueryBuilder implements ChunkedFileQueryBuilder {
     return channelMessage
       .sendSingleQueryAsync()
       .thenCompose(response -> {
+        if (response == null) {
+          sessionRegistry.completeSession(sessionId);
+          sessionInfo.close();
+          return CompletableFuture.completedFuture(null);
+        }
+
         try (response) {
           var transferStarted = response.content().readBoolean();
-          Preconditions.checkState(transferStarted, "chunked data transfer wasn't initiated");
+          if (!transferStarted) {
+            sessionRegistry.completeSession(sessionId);
+            sessionInfo.close();
+            return CompletableFuture.completedFuture(null);
+          }
           return responseFuture;
         }
       })
@@ -169,6 +179,10 @@ public class DefaultChunkedFileQueryBuilder implements ChunkedFileQueryBuilder {
   @Override
   public @NonNull CompletableFuture<Path> queryToPath(@NonNull Path target) {
     return this.query().thenApply(stream -> {
+      if (stream == null) {
+        return null;
+      }
+
       try (stream) {
         FileUtil.copy(stream, target);
         return target;
